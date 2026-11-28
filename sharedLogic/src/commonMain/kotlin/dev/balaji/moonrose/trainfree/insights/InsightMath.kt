@@ -89,4 +89,22 @@ object InsightMath {
         val digits = frac.toString().padStart(maxDecimals, '0').trimEnd('0')
         return "$sign$whole.$digits"
     }
+
+    /**
+     * Groups progression-card exercise [options] with currently [selected]
+     * exercises first (preserving selection/legend order), followed by the
+     * remaining unselected options in their original order.
+     */
+    fun groupProgressionOptions(
+        options: List<String>,
+        selected: List<String>,
+    ): ProgressionOptionGroups {
+        val optionSet = options.toSet()
+        val chosen = selected.distinct().filter { it in optionSet }
+        val chosenSet = chosen.toSet()
+        return ProgressionOptionGroups(
+            selected = chosen,
+            unselected = options.filter { it !in chosenSet },
+        )
+    }
 }

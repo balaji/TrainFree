@@ -3146,6 +3146,23 @@
         }
       }
     },
+    "insight_title_1rm": {
+      "extractionState": "manual",
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jämför ber. 1 RM"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compare Est. 1 RM"
+          }
+        }
+      }
+    },
     "insight_body_part_share": {
       "extractionState": "manual",
       "localizations": {
@@ -3237,13 +3254,13 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ber. 1RM %1$@ %2$@"
+            "value": "%1$@ %2$@"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Est. 1RM %1$@ %2$@"
+            "value": "%1$@ %2$@"
           }
         }
       }

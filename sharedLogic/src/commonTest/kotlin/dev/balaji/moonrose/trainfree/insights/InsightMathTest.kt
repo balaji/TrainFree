@@ -79,4 +79,52 @@ class InsightMathTest {
         assertEquals("0", InsightMath.formatNumber(0.04))
         assertEquals("117", InsightMath.formatNumber(116.99))
     }
+
+    @Test
+    fun `groupProgressionOptions keeps chosen exercises at the top in selection order`() {
+        val options = listOf(
+            "Lat Pulldown",
+            "Seated Cable Row",
+            "Conventional Deadlift",
+            "Cable Crunch",
+            "Barbell Back Squat",
+        )
+        val selected = listOf("Lat Pulldown", "Barbell Back Squat", "Conventional Deadlift")
+
+        val groups = InsightMath.groupProgressionOptions(options, selected)
+
+        assertEquals(
+            listOf("Lat Pulldown", "Barbell Back Squat", "Conventional Deadlift"),
+            groups.selected,
+        )
+        assertEquals(
+            listOf("Seated Cable Row", "Cable Crunch"),
+            groups.unselected,
+        )
+    }
+
+    @Test
+    fun `groupProgressionOptions deduplicates selected and drops stale entries`() {
+        val options = listOf("Squat", "Bench Press", "Deadlift")
+        val selected = listOf("Deadlift", "Unknown Lift", "Deadlift")
+
+        val groups = InsightMath.groupProgressionOptions(options, selected)
+
+        assertEquals(listOf("Deadlift"), groups.selected)
+        assertEquals(listOf("Squat", "Bench Press"), groups.unselected)
+    }
+
+    @Test
+    fun `groupProgressionOptions handles all selected or none selected`() {
+        val options = listOf("Squat", "Bench Press")
+
+        assertEquals(
+            ProgressionOptionGroups(selected = listOf("Bench Press", "Squat"), unselected = emptyList()),
+            InsightMath.groupProgressionOptions(options, listOf("Bench Press", "Squat")),
+        )
+        assertEquals(
+            ProgressionOptionGroups(selected = emptyList(), unselected = options),
+            InsightMath.groupProgressionOptions(options, emptyList()),
+        )
+    }
 }

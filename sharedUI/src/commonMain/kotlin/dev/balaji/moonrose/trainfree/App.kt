@@ -721,6 +721,8 @@ private fun ActiveSessionOverlay(
     }
 }
 
+private val AppIconBackgroundColor = Color(0xFF7B1E2B)
+
 /**
  * Bottom-right floating workout button and its two flowing options ("Empty
  * Workout" and "Choose Program").
@@ -764,8 +766,8 @@ private fun WorkoutFloatingMenu(
         FloatingActionButton(
             onClick = onToggle,
             modifier = Modifier.size(73.92.dp),
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
+            containerColor = AppIconBackgroundColor,
+            contentColor = Color.White,
         ) {
             AnimatedContent(targetState = expanded) { isExpanded ->
                 Icon(

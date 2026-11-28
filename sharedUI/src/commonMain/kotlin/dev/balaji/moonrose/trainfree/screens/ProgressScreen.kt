@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
@@ -41,6 +40,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,7 +52,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,25 +61,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
-import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModelProducer
-import com.patrykandpatrick.vico.compose.cartesian.data.CartesianLayerRangeProvider
-import com.patrykandpatrick.vico.compose.cartesian.data.columnSeries
-import com.patrykandpatrick.vico.compose.cartesian.layer.ColumnCartesianLayer
-import com.patrykandpatrick.vico.compose.cartesian.layer.rememberColumnCartesianLayer
-import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
-import com.patrykandpatrick.vico.compose.cartesian.rememberVicoScrollState
-import com.patrykandpatrick.vico.compose.common.Fill
-import com.patrykandpatrick.vico.compose.common.component.rememberLineComponent
 import dev.balaji.moonrose.trainfree.db.InsightNarrationState
 import dev.balaji.moonrose.trainfree.db.ProgressScreenState
 import dev.balaji.moonrose.trainfree.insights.BodyPartSlice
-import dev.balaji.moonrose.trainfree.insights.HistoryWindow
 import dev.balaji.moonrose.trainfree.insights.InsightCard
 import dev.balaji.moonrose.trainfree.insights.InsightMath
 import dev.balaji.moonrose.trainfree.insights.SparkPoint
@@ -298,7 +288,7 @@ private fun InsightCardRow(
             if (card.kind == "frequency" && card.spark.isNotEmpty()) {
                 WeeklyVisitBars(
                     card.spark,
-                    Modifier.fillMaxWidth().height(48.dp).padding(top = 12.dp),
+                    Modifier.fillMaxWidth().padding(top = 12.dp).height(40.dp),
                 )
             } else if (card.kind == "volume" && card.spark.isNotEmpty()) {
                 WeeklyVolumeBars(
@@ -309,7 +299,7 @@ private fun InsightCardRow(
             } else if (card.spark.size >= 2) {
                 Sparkline(
                     card.spark,
-                    Modifier.fillMaxWidth().height(40.dp).padding(top = 12.dp),
+                    Modifier.fillMaxWidth().height(140.dp).padding(top = 12.dp),
                 )
             }
             if (narration != null && narration.status != "failed") {
@@ -350,8 +340,17 @@ private fun ProgressionCard(
     onReportNarration: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val optionGroups = remember(options, selected) {
+        InsightMath.groupProgressionOptions(options, selected)
+    }
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
+            Text(
+                stringResource(Res.string.insight_title_1rm),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
             ExposedDropdownMenuBox(
                 expanded = expanded,
                 onExpandedChange = { expanded = it },
@@ -368,19 +367,25 @@ private fun ProgressionCard(
                     expanded = expanded,
                     onDismissRequest = { expanded = false },
                 ) {
-                    options.forEach { option ->
-                        val checked = option in selected
+                    optionGroups.selected.forEach { option ->
                         // The menu stays open: picking a comparison set is a
                         // multi-toggle interaction, not a single choice.
                         DropdownMenuItem(
                             text = { Text(option) },
-                            leadingIcon = { Checkbox(checked = checked, onCheckedChange = null) },
-                            enabled = if (checked) selected.size > 1 else selected.size < MAX_COMPARED_EXERCISES,
-                            onClick = {
-                                onSetExercises(
-                                    if (checked) selected - option else selected + option,
-                                )
-                            },
+                            leadingIcon = { Checkbox(checked = true, onCheckedChange = null) },
+                            enabled = selected.size > 1,
+                            onClick = { onSetExercises(selected - option) },
+                        )
+                    }
+                    if (optionGroups.selected.isNotEmpty() && optionGroups.unselected.isNotEmpty()) {
+                        HorizontalDivider()
+                    }
+                    optionGroups.unselected.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option) },
+                            leadingIcon = { Checkbox(checked = false, onCheckedChange = null) },
+                            enabled = selected.size < MAX_COMPARED_EXERCISES,
+                            onClick = { onSetExercises(selected + option) },
                         )
                     }
                 }
@@ -542,6 +547,8 @@ private fun SeriesLegendRow(series: SparkSeries, color: Color, unitLabel: String
         Text(
             stringResource(Res.string.insight_est_1rm, InsightMath.formatNumber(series.latest), unitLabel),
             style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            softWrap = false,
         )
         Spacer(Modifier.width(8.dp))
         Text(
@@ -552,6 +559,8 @@ private fun SeriesLegendRow(series: SparkSeries, color: Color, unitLabel: String
             ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
@@ -568,42 +577,81 @@ private fun TrendIcon(trend: String) {
     Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp), tint = tint)
 }
 
+internal data class VisitBlockRect(
+    val left: Float,
+    val top: Float,
+    val width: Float,
+    val height: Float,
+)
+
+internal fun weeklyVisitBlockRects(
+    counts: List<Int>,
+    canvasWidth: Float,
+    canvasHeight: Float,
+    colGapPx: Float,
+    rowGapPx: Float,
+    maxSingleBarWidthPx: Float,
+): List<VisitBlockRect> {
+    if (counts.isEmpty() || canvasWidth <= 0f || canvasHeight <= 0f) return emptyList()
+    val sanitized = counts.map { it.coerceAtLeast(0) }
+    val maxCount = sanitized.maxOrNull() ?: 0
+    if (maxCount == 0) return emptyList()
+
+    // Keep at least 3 vertical slots so 1- or 2-workout weeks render as
+    // compact blocks rather than stretched full-height pillars.
+    val rows = maxCount.coerceAtLeast(3)
+    val unitHeight = canvasHeight / rows
+    val rowGap = if (rows > 1) minOf(rowGapPx, unitHeight * 0.25f) else 0f
+    val blockHeight = ((canvasHeight - rowGap * (rows - 1)) / rows).coerceAtLeast(1f)
+
+    val slotCount = sanitized.size
+    val colGap = if (slotCount > 1) minOf(colGapPx, canvasWidth / (slotCount * 4f)) else 0f
+    val barWidth = if (slotCount == 1) {
+        minOf(canvasWidth, maxSingleBarWidthPx)
+    } else {
+        ((canvasWidth - colGap * (slotCount - 1)) / slotCount).coerceAtLeast(1f)
+    }
+
+    return buildList {
+        sanitized.forEachIndexed { colIndex, count ->
+            val left = colIndex * (barWidth + colGap)
+            for (blockIndex in 0 until count) {
+                val top = canvasHeight - (blockIndex + 1) * blockHeight - blockIndex * rowGap
+                add(VisitBlockRect(left = left, top = top, width = barWidth, height = blockHeight))
+            }
+        }
+    }
+}
+
 /**
- * Sessions per week as a Vico column chart, one slot per week on the fixed
- * weekly time axis.
+ * Sessions per week as a stack of one block per workout, one slot per week
+ * on the fixed weekly time axis (zero-workout weeks keep an empty slot).
  */
 @Composable
 private fun WeeklyVisitBars(points: List<SparkPoint>, modifier: Modifier = Modifier) {
     val barColor = MaterialTheme.colorScheme.primary
-    val modelProducer = remember { CartesianChartModelProducer() }
-    LaunchedEffect(points) {
-        modelProducer.runTransaction {
-            columnSeries {
-                series(x = points.map { it.epochDay.toDouble() }, y = points.map { it.value })
-            }
+    val counts = remember(points) { points.map { it.value.roundToInt().coerceAtLeast(0) } }
+    Canvas(modifier) {
+        val blocks = weeklyVisitBlockRects(
+            counts = counts,
+            canvasWidth = size.width,
+            canvasHeight = size.height,
+            colGapPx = 6.dp.toPx(),
+            rowGapPx = 2.5.dp.toPx(),
+            maxSingleBarWidthPx = 24.dp.toPx(),
+        )
+        if (blocks.isEmpty()) return@Canvas
+        val radius = minOf(3.dp.toPx(), blocks.first().height * 0.25f, blocks.first().width * 0.25f)
+        val cornerRadius = CornerRadius(radius, radius)
+        for (block in blocks) {
+            drawRoundRect(
+                color = barColor,
+                topLeft = Offset(block.left, block.top),
+                size = Size(block.width, block.height),
+                cornerRadius = cornerRadius,
+            )
         }
     }
-
-    val chart = rememberCartesianChart(
-        rememberColumnCartesianLayer(
-            columnProvider = ColumnCartesianLayer.ColumnProvider.series(
-                rememberLineComponent(
-                    fill = Fill(barColor),
-                    thickness = 14.dp,
-                    shape = RoundedCornerShape(4.dp),
-                ),
-            ),
-            rangeProvider = remember { CartesianLayerRangeProvider.fixed(minY = 0.0) },
-        ),
-        getXStep = { _, _, _ -> HistoryWindow.WEEK_DAYS.toDouble() },
-    )
-
-    CartesianChartHost(
-        chart = chart,
-        modelProducer = modelProducer,
-        modifier = modifier,
-        scrollState = rememberVicoScrollState(scrollEnabled = false),
-    )
 }
 
 

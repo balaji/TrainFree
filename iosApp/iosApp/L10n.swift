@@ -440,6 +440,7 @@ enum L10n {
     static let insightTitleVolume = String(localized: "insight_title_volume", defaultValue: "Weekly volume")
     static let insightTitleFrequency = String(localized: "insight_title_frequency", defaultValue: "Consistency")
     static let insightTitleBodyParts = String(localized: "insight_title_body_parts", defaultValue: "Body part focus")
+    static let insightTitle1Rm = String(localized: "insight_title_1rm", defaultValue: "Compare Est. 1 RM")
     static func insightBodyPartShare(_ sets: String, _ percent: String) -> String {
         String(localized: "insight_body_part_share", defaultValue: "\(sets) sets · \(percent)%")
     }
@@ -454,7 +455,7 @@ enum L10n {
         String(localized: "insight_plateau_at", defaultValue: "Plateau at ~\(weight) \(unit)")
     }
     static func insightEst1Rm(_ weight: String, _ unit: String) -> String {
-        String(localized: "insight_est_1rm", defaultValue: "Est. 1RM \(weight) \(unit)")
+        String(localized: "insight_est_1rm", defaultValue: "\(weight) \(unit)")
     }
     static func insightLatestBodyWeight(_ weight: String, _ unit: String) -> String {
         String(localized: "insight_latest_body_weight", defaultValue: "\(weight) \(unit)")

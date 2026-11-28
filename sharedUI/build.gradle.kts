@@ -1,3 +1,4 @@
+import co.touchlab.skie.configuration.SuspendInterop
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -67,6 +68,20 @@ kotlin {
 
 compose.resources {
     packageOfResClass = "dev.balaji.moonrose.trainfree.sharedui.resources"
+}
+
+skie {
+    features {
+        // Swift types conform to these Kotlin interfaces with suspend methods.
+        // SKIE's SuspendInterop renames protocol methods to `__<name>` in
+        // apinotes, breaking Swift protocol conformance.
+        group("dev.balaji.moonrose.trainfree.health.HealthSyncProvider") {
+            SuspendInterop.Enabled(false)
+        }
+        group("dev.balaji.moonrose.trainfree.backup.GoogleDriveBackupProvider") {
+            SuspendInterop.Enabled(false)
+        }
+    }
 }
 
 dependencies {

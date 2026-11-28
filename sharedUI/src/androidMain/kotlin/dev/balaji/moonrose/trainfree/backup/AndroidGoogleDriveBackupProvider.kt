@@ -27,6 +27,63 @@ import kotlinx.coroutines.withContext
 
 internal const val DRIVE_BACKUP_WORK_NAME = "trainfree_google_drive_backup"
 
+/**
+ * In-memory handoff for the access token and account email returned by an
+ * interactive [Identity.getAuthorizationClient] flow so the immediately
+ * following [AndroidGoogleDriveBackupProvider] call uses that granted account
+ * and token instead of running a blind silent `authorize()` on multi-account
+ * devices.
+ */
+internal object AndroidDriveAuthCache {
+    internal const val TOKEN_TTL_MS: Long = 50L * 60L * 1000L
+
+    private var token: String? = null
+    private var expiresAtMillis: Long = 0L
+    private var accountEmail: String? = null
+
+    @Synchronized
+    fun record(accessToken: String, accountEmail: String?, nowMillis: Long = System.currentTimeMillis()) {
+        val cleanToken = accessToken.takeIf { it.isNotBlank() } ?: return
+        token = cleanToken
+        expiresAtMillis = nowMillis + TOKEN_TTL_MS
+        val cleanEmail = accountEmail?.takeIf { it.isNotBlank() }
+        if (cleanEmail != null) {
+            this.accountEmail = cleanEmail
+        }
+    }
+
+    @Synchronized
+    fun recordAccountEmailIfUnset(accountEmail: String?) {
+        if (this.accountEmail != null) return
+        val cleanEmail = accountEmail?.takeIf { it.isNotBlank() } ?: return
+        this.accountEmail = cleanEmail
+    }
+
+    @Synchronized
+    fun peekFreshToken(nowMillis: Long = System.currentTimeMillis()): String? {
+        val current = token?.takeIf { it.isNotBlank() } ?: return null
+        return if (nowMillis < expiresAtMillis) current else null
+    }
+
+    @Synchronized
+    fun accountEmail(): String? = accountEmail
+
+    @Synchronized
+    fun clearToken(token: String) {
+        if (this.token == token) {
+            this.token = null
+            expiresAtMillis = 0L
+        }
+    }
+
+    @Synchronized
+    fun clear() {
+        token = null
+        expiresAtMillis = 0L
+        accountEmail = null
+    }
+}
+
 class AndroidGoogleDriveBackupProvider(
     private val context: Context,
 ) : GoogleDriveBackupProvider {
@@ -46,6 +103,7 @@ class AndroidGoogleDriveBackupProvider(
         try {
             withFreshToken { token ->
                 val email = runCatching { GoogleDriveRestClient.fetchAccountEmail(token) }.getOrNull()
+                AndroidDriveAuthCache.recordAccountEmailIfUnset(email)
                 val file = GoogleDriveRestClient.findBackupFile(token, knownFileId)
                     ?: return@withFreshToken DriveDownloadNotFound(accountEmail = email)
                 val json = try {
@@ -66,6 +124,7 @@ class AndroidGoogleDriveBackupProvider(
         try {
             withFreshToken { token ->
                 val email = runCatching { GoogleDriveRestClient.fetchAccountEmail(token) }.getOrNull()
+                AndroidDriveAuthCache.recordAccountEmailIfUnset(email)
                 val meta = GoogleDriveRestClient.uploadBackup(token, json, knownFileId)
                 DriveUploadSuccess(
                     fileId = meta.id,
@@ -83,7 +142,9 @@ class AndroidGoogleDriveBackupProvider(
     override suspend fun disconnect(accountEmail: String?) {
         withContext(Dispatchers.IO) {
             val client = Identity.getAuthorizationClient(appContext)
-            val silentToken = runCatching { acquireSilentToken() }.getOrNull()
+            val cachedToken = AndroidDriveAuthCache.peekFreshToken()
+            AndroidDriveAuthCache.clear()
+            val silentToken = cachedToken ?: runCatching { acquireSilentToken() }.getOrNull()
             if (!silentToken.isNullOrBlank()) {
                 runCatching {
                     client.clearToken(ClearTokenRequest.builder().setToken(silentToken).build()).awaitResult()
@@ -119,10 +180,11 @@ class AndroidGoogleDriveBackupProvider(
     }
 
     private suspend fun <T> withFreshToken(block: (String) -> T): T {
-        val token = acquireSilentToken() ?: throw AuthRequiredException()
+        val token = AndroidDriveAuthCache.peekFreshToken() ?: acquireSilentToken() ?: throw AuthRequiredException()
         return try {
             block(token)
         } catch (_: DriveUnauthorizedException) {
+            AndroidDriveAuthCache.clearToken(token)
             clearCachedToken(token)
             val refreshed = acquireSilentToken() ?: throw AuthRequiredException()
             block(refreshed)
@@ -130,9 +192,12 @@ class AndroidGoogleDriveBackupProvider(
     }
 
     private suspend fun acquireSilentToken(): String? {
-        val request = AuthorizationRequest.Builder()
+        val builder = AuthorizationRequest.Builder()
             .setRequestedScopes(listOf(Scope(DRIVE_BACKUP_SCOPE)))
-            .build()
+        AndroidDriveAuthCache.accountEmail()?.let { email ->
+            builder.setAccount(Account(email, "com.google"))
+        }
+        val request = builder.build()
         val result = Identity.getAuthorizationClient(appContext).authorize(request).awaitResult()
         if (result.hasResolution()) return null
         return result.accessToken?.takeIf { it.isNotBlank() }

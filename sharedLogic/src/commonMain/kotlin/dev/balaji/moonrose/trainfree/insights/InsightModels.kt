@@ -85,7 +85,7 @@ data class InsightCard(
         /** args: [est1Rm] + unit — "Plateau at ~100 kg". */
         const val HEADLINE_PLATEAU_AT = "plateau_at"
 
-        /** args: [est1Rm] + unit — "Est. 1RM 102.5 kg". */
+        /** args: [est1Rm] + unit — "102.5 kg". */
         const val HEADLINE_EST_1RM = "est_1rm"
 
         /** args: [weight] + unit — "78.5 kg". */
@@ -178,6 +178,16 @@ data class BodyWeightTrend(
 )
 
 data class StreakResult(val currentWeeks: Int, val longestWeeks: Int)
+
+/**
+ * Partitioned progression-card exercise picker options: currently selected
+ * exercises grouped first (in selection/legend order), followed by remaining
+ * eligible options (in their original volume order).
+ */
+data class ProgressionOptionGroups(
+    val selected: List<String>,
+    val unselected: List<String>,
+)
 
 /** All-time completed working-set count for one exercise; used for the exercises list badge. */
 data class ExerciseSetCount(val exerciseId: Long, val setCount: Int)

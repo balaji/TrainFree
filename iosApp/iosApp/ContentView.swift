@@ -299,6 +299,12 @@ private struct FloatingWorkoutMenuInset: ViewModifier {
 }
 
 private struct FloatingWorkoutMenuOverlay: View {
+    private static let appIconBackgroundColor = Color(
+        red: Double(0x7B) / 255.0,
+        green: Double(0x1E) / 255.0,
+        blue: Double(0x2B) / 255.0
+    )
+
     @Binding var isExpanded: Bool
     let onStartEmptyWorkout: () -> Void
     let onChooseProgram: () -> Void
@@ -366,7 +372,7 @@ private struct FloatingWorkoutMenuOverlay: View {
                                 .foregroundStyle(.white)
                                 .contentTransition(.symbolEffect(.replace))
                                 .frame(width: 73.92, height: 73.92)
-                                .glassEffect(.regular.tint(.blue).interactive(), in: .circle)
+                                .glassEffect(.regular.tint(Self.appIconBackgroundColor).interactive(), in: .circle)
                                 .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
                         }
                         .buttonStyle(.plain)
