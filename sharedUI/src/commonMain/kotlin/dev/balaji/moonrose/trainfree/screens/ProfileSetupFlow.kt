@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -97,6 +99,12 @@ fun ProfileSetupFlow() {
                         ) {
                             Text(stringResource(Res.string.google_drive_restore))
                         }
+                    }
+                    if (backupUiState.working || driveUiState.working) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.padding(top = 8.dp).size(24.dp),
+                            strokeWidth = 2.dp,
+                        )
                     }
                 }
             }

@@ -200,6 +200,16 @@ private func unitLabel(_ unit: WeightUnit) -> String {
     unit == .imperial ? L10n.unitLb : L10n.unitKg
 }
 
+private func chartDateLabel(epochDay: Int64, showYear: Bool) -> String {
+    let parts = WeekMath.shared.dayParts(epochDay: epochDay)
+    let month = L10n.monthAbbreviation(Int(parts.monthOfYear))
+    if showYear {
+        return String(format: "%@ %02d", month, Int(parts.year) % 100)
+    } else {
+        return String(format: "%@-%02d", month, Int(parts.dayOfMonth))
+    }
+}
+
 /// Completed sets per primary body part as a pie plus legend; mirrors
 /// sharedUI's BodyPartBreakdownCard, including the fixed CVD-safe categorical
 /// palette (one step set per color mode) and the folded gray "Other" tail
@@ -573,18 +583,44 @@ private struct InsightCardView: View {
     }
 
     private var sparkline: some View {
-        Chart(card.spark, id: \.epochDay) { point in
-            LineMark(
-                x: .value("Day", point.epochDay),
-                y: .value("Value", point.value)
-            )
-            .interpolationMethod(.monotone)
+        let domain = xDomain
+        let domainPoints = [
+            SparkPoint(epochDay: domain.lowerBound, value: 0),
+            SparkPoint(epochDay: domain.upperBound, value: 0),
+        ]
+        let showYear = HistoryWindow.shared.spansYears(points: domainPoints)
+        let rawDays = HistoryWindow.shared.xAxisLabelDays(points: domainPoints).map(\.int64Value)
+        let xAxisDays = rawDays.count >= 2 ? rawDays : Array(Set([domain.lowerBound, domain.upperBound])).sorted()
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(unit)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Chart(card.spark, id: \.epochDay) { point in
+                LineMark(
+                    x: .value("Day", point.epochDay),
+                    y: .value("Value", point.value)
+                )
+            }
+            .chartXAxis {
+                AxisMarks(preset: .aligned, values: xAxisDays) { value in
+                    AxisTick(stroke: StrokeStyle(lineWidth: 1))
+                    AxisValueLabel {
+                        if let day = value.as(Int64.self) {
+                            Text(chartDateLabel(epochDay: day, showYear: showYear))
+                                .font(.caption2)
+                        }
+                    }
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .leading, values: .automatic(desiredCount: 3))
+            }
+            .chartXScale(domain: domain)
+            .chartYScale(domain: yDomain)
+            .frame(height: 120)
+            // Room for the centered last date label past the plot edge.
+            .padding(.trailing, 20)
         }
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
-        .chartXScale(domain: xDomain)
-        .chartYScale(domain: yDomain)
-        .frame(height: 40)
     }
 
     private var xDomain: ClosedRange<Int64> {
@@ -638,6 +674,9 @@ private struct ProgressionCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
+            Text(L10n.insightTitle1Rm)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
             exerciseMenu
             if card.series.count > 1 {
                 legend
@@ -670,25 +709,30 @@ private struct ProgressionCardView: View {
     }
 
     private var exerciseMenu: some View {
-        Menu {
-            ForEach(options, id: \.self) { option in
-                let isSelected = selected.contains(option)
-                Button {
-                    onSetExercises(isSelected ? selected.filter { $0 != option } : selected + [option])
-                } label: {
-                    if isSelected {
-                        Label(option, systemImage: "checkmark")
-                    } else {
-                        Text(option)
+        let groups = InsightMath.shared.groupProgressionOptions(
+            options: options,
+            selected: selected
+        )
+        return Menu {
+            if !groups.selected.isEmpty {
+                Section {
+                    ForEach(groups.selected, id: \.self) { option in
+                        exerciseMenuItem(option, isSelected: true)
                     }
                 }
-                .disabled(isSelected ? selected.count <= 1 : selected.count >= Self.maxCompared)
+            }
+            if !groups.unselected.isEmpty {
+                Section {
+                    ForEach(groups.unselected, id: \.self) { option in
+                        exerciseMenuItem(option, isSelected: false)
+                    }
+                }
             }
         } label: {
             HStack(spacing: 4) {
                 Text(selected.joined(separator: ", "))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.caption2)
@@ -696,7 +740,21 @@ private struct ProgressionCardView: View {
                 Spacer()
             }
         }
+        .menuOrder(.fixed)
         .buttonStyle(.plain)
+    }
+
+    private func exerciseMenuItem(_ option: String, isSelected: Bool) -> some View {
+        Button {
+            onSetExercises(isSelected ? selected.filter { $0 != option } : selected + [option])
+        } label: {
+            if isSelected {
+                Label(option, systemImage: "checkmark")
+            } else {
+                Text(option)
+            }
+        }
+        .disabled(isSelected ? selected.count <= 1 : selected.count >= Self.maxCompared)
     }
 
     private var legend: some View {
@@ -712,9 +770,11 @@ private struct ProgressionCardView: View {
                     Spacer()
                     Text(L10n.insightEst1Rm(formatStat(series.latest), unit))
                         .font(.subheadline)
+                        .fixedSize(horizontal: true, vertical: false)
                     Text(L10n.insightSeriesSlope("\(series.slopePerWeek >= 0 ? "+" : "")\(formatStat(series.slopePerWeek))", unit))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
             }
         }
@@ -722,32 +782,65 @@ private struct ProgressionCardView: View {
     }
 
     private var chart: some View {
-        Chart {
-            ForEach(Array(card.series.enumerated()), id: \.element.name) { index, series in
-                let base = series.points.first?.value ?? 0
-                ForEach(series.points, id: \.epochDay) { point in
-                    LineMark(
-                        x: .value("Day", point.epochDay),
-                        y: .value("Value", displayValue(point.value, base: base)),
-                        series: .value("Exercise", series.name)
-                    )
-                    .interpolationMethod(.monotone)
-                    .foregroundStyle(seriesColor(index))
+        let domain = xDomain
+        let domainPoints = [
+            SparkPoint(epochDay: domain.lowerBound, value: 0),
+            SparkPoint(epochDay: domain.upperBound, value: 0),
+        ]
+        let xAxisDays = HistoryWindow.shared.xAxisLabelDays(points: domainPoints).map(\.int64Value)
+        let showYear = HistoryWindow.shared.spansYears(points: domainPoints)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(card.showPctChange ? "%" : unit)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Chart {
+                ForEach(Array(card.series.enumerated()), id: \.element.name) { index, series in
+                    let base = series.points.first?.value ?? 0
+                    ForEach(series.points, id: \.epochDay) { point in
+                        LineMark(
+                            x: .value("Day", point.epochDay),
+                            y: .value("Value", displayValue(point.value, base: base)),
+                            series: .value("Exercise", series.name)
+                        )
+                        .foregroundStyle(seriesColor(index))
+                    }
                 }
             }
+            .chartXAxis {
+                AxisMarks(preset: .aligned, values: xAxisDays) { value in
+                    AxisTick(stroke: StrokeStyle(lineWidth: 1))
+                    AxisValueLabel {
+                        if let day = value.as(Int64.self) {
+                            Text(chartDateLabel(epochDay: day, showYear: showYear))
+                                .font(.caption2)
+                        }
+                    }
+                }
+            }
+            .chartYAxis {
+                if card.showPctChange {
+                    AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
+                        AxisGridLine()
+                        AxisValueLabel {
+                            if let v = value.as(Double.self) {
+                                Text("\(v.formatted(.number.precision(.fractionLength(0...1))))%")
+                                    .font(.caption2)
+                            }
+                        }
+                    }
+                } else {
+                    AxisMarks(position: .leading, values: .automatic(desiredCount: 3))
+                }
+            }
+            // Explicit domains: Swift Charts includes zero in automatic numeric
+            // domains, which would squash epoch-day x-values into an invisible
+            // sliver at the right edge.
+            .chartXScale(domain: domain)
+            .chartYScale(domain: yDomain)
+            .frame(height: 120)
+            // Room for the centered last date label past the plot edge.
+            .padding(.trailing, 20)
         }
-        .chartXAxis(.hidden)
-        // Unlike the single sparkline, the y-axis stays visible so the
-        // %-change toggle has an observable effect.
-        .chartYAxis {
-            AxisMarks(position: .leading, values: .automatic(desiredCount: 2))
-        }
-        // Explicit domains: Swift Charts includes zero in automatic numeric
-        // domains, which would squash epoch-day x-values into an invisible
-        // sliver at the right edge.
-        .chartXScale(domain: xDomain)
-        .chartYScale(domain: yDomain)
-        .frame(height: 56)
     }
 
     /// Re-bases a point to percent moved since the series' first week when

@@ -10,6 +10,7 @@ import dev.balaji.moonrose.trainfree.screens.initialBmiInputs
 import dev.balaji.moonrose.trainfree.screens.progressionYAxisBounds
 import dev.balaji.moonrose.trainfree.screens.remainingSecondsUntil
 import dev.balaji.moonrose.trainfree.screens.verticalLineCanvasX
+import dev.balaji.moonrose.trainfree.screens.weeklyVisitBlockRects
 import dev.balaji.moonrose.trainfree.screens.yAxisBounds
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -194,5 +195,75 @@ class SharedUICommonTest {
                 exactAlarmPrompted = true,
             ),
         )
+    }
+
+    @Test
+    fun weeklyVisitBlockRectsStacksFromBottomAndPreservesEmptyWeeks() {
+        val rects = weeklyVisitBlockRects(
+            counts = listOf(3, 0, 2, 3),
+            canvasWidth = 118f,
+            canvasHeight = 40f,
+            colGapPx = 6f,
+            rowGapPx = 2f,
+            maxSingleBarWidthPx = 24f,
+        )
+        assertEquals(8, rects.size)
+
+        // Bar width = (118 - 6 * 3) / 4 = 25f; block height = (40 - 2 * 2) / 3 = 12f
+        val col0 = rects.take(3)
+        assertEquals(0f, col0[0].left, 0.01f)
+        assertEquals(25f, col0[0].width, 0.01f)
+        assertEquals(12f, col0[0].height, 0.01f)
+        assertEquals(40f, col0[0].top + col0[0].height, 0.01f)
+        assertEquals(col0[0].top - 2f, col0[1].top + col0[1].height, 0.01f)
+        assertEquals(0f, col0[2].top, 0.01f)
+
+        // Week 1 has 0 visits so it emits no rects, and week 2 starts at slot 2 (2 * 31f = 62f).
+        val col2 = rects.drop(3).take(2)
+        assertEquals(62f, col2[0].left, 0.01f)
+        assertEquals(40f, col2[0].top + col2[0].height, 0.01f)
+        assertEquals(col2[0].top - 2f, col2[1].top + col2[1].height, 0.01f)
+
+        // Week 3 starts at slot 3 (3 * 31f = 93f).
+        val col3 = rects.drop(5)
+        assertEquals(93f, col3[0].left, 0.01f)
+    }
+
+    @Test
+    fun weeklyVisitBlockRectsStaysCompactForLowCountsAndFitsHighCounts() {
+        val singleWorkout = weeklyVisitBlockRects(
+            counts = listOf(1),
+            canvasWidth = 200f,
+            canvasHeight = 40f,
+            colGapPx = 6f,
+            rowGapPx = 2.5f,
+            maxSingleBarWidthPx = 24f,
+        )
+        assertEquals(1, singleWorkout.size)
+        assertEquals(24f, singleWorkout[0].width, 0.01f)
+        assertTrue(singleWorkout[0].height <= 40f / 3f + 0.01f)
+        assertEquals(40f, singleWorkout[0].top + singleWorkout[0].height, 0.01f)
+
+        val highCount = weeklyVisitBlockRects(
+            counts = listOf(10, 2),
+            canvasWidth = 100f,
+            canvasHeight = 40f,
+            colGapPx = 6f,
+            rowGapPx = 2.5f,
+            maxSingleBarWidthPx = 24f,
+        )
+        assertEquals(12, highCount.size)
+        assertTrue(highCount.all { it.top >= -0.01f && it.height >= 1f })
+        val firstCol = highCount.take(10)
+        for (i in 1 until firstCol.size) {
+            assertTrue(firstCol[i].top + firstCol[i].height < firstCol[i - 1].top)
+        }
+    }
+
+    @Test
+    fun weeklyVisitBlockRectsReturnsEmptyForEmptyOrAllZeroCounts() {
+        assertTrue(weeklyVisitBlockRects(emptyList(), 100f, 40f, 6f, 2.5f, 24f).isEmpty())
+        assertTrue(weeklyVisitBlockRects(listOf(0, 0, 0), 100f, 40f, 6f, 2.5f, 24f).isEmpty())
+        assertTrue(weeklyVisitBlockRects(listOf(2, 3), 0f, 40f, 6f, 2.5f, 24f).isEmpty())
     }
 }

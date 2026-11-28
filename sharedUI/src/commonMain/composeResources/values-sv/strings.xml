@@ -309,12 +309,13 @@
     <string name="insight_title_volume">Veckovolym</string>
     <string name="insight_title_frequency">Regelbundenhet</string>
     <string name="insight_title_body_parts">Fokus på kroppsdelar</string>
+    <string name="insight_title_1rm">Jämför ber. 1 RM</string>
     <string name="insight_body_part_share">%1$s set · %2$s%</string>
     <string name="insight_volume_this_week">%1$s %2$s den här veckan</string>
     <string name="insight_streak_weeks">%1$s veckors svit</string>
     <string name="insight_no_streak">Ingen aktiv svit</string>
     <string name="insight_plateau_at">Platå vid ~%1$s %2$s</string>
-    <string name="insight_est_1rm">Ber. 1RM %1$s %2$s</string>
+    <string name="insight_est_1rm">%1$s %2$s</string>
     <string name="insight_latest_body_weight">%1$s %2$s</string>
     <string name="insight_pct_vs_prior_week">%1$s% mot förra veckan</string>
     <string name="insight_pct_vs_n_week_avg">%1$s% mot %2$s-veckorssnitt</string>

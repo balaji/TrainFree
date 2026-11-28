@@ -76,6 +76,9 @@ private val ProgressionLabelSpacingKey = ExtraStore.Key<Int>()
 private val ProgressionLabelOffsetKey = ExtraStore.Key<Int>()
 private val ProgressionShowYearKey = ExtraStore.Key<Boolean>()
 private val ProgressionShowPctChangeKey = ExtraStore.Key<Boolean>()
+private val SparklineLabelSpacingKey = ExtraStore.Key<Int>()
+private val SparklineLabelOffsetKey = ExtraStore.Key<Int>()
+private val SparklineShowYearKey = ExtraStore.Key<Boolean>()
 
 /**
  * Ensures at least a 2-unit span on integer boundaries, allowing negative bounds
@@ -245,12 +248,28 @@ internal fun Sparkline(points: List<SparkPoint>, modifier: Modifier = Modifier) 
     }
     if (ordered.size < 2) return
 
+    val daySpan = (ordered.last().epochDay - ordered.first().epochDay).toInt().coerceAtLeast(0)
+    val labelSpacing = HistoryWindow.labelSpacingWeeks(daySpan)
+    val labelOffset = daySpan % labelSpacing
+    val showYear = HistoryWindow.spansYears(ordered)
+
     val lineColor = MaterialTheme.colorScheme.primary
+    val axisColor = MaterialTheme.colorScheme.outlineVariant
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    val months = (1..12).map { monthAbbreviation(it) }
+
     val modelProducer = remember { CartesianChartModelProducer() }
-    LaunchedEffect(ordered) {
+    LaunchedEffect(ordered, labelSpacing, labelOffset, showYear) {
         modelProducer.runTransaction {
             lineSeries {
                 series(x = ordered.map { it.epochDay.toDouble() }, y = ordered.map { it.value })
+            }
+            extras {
+                it[SparklineLabelSpacingKey] = labelSpacing
+                it[SparklineLabelOffsetKey] = labelOffset
+                it[SparklineShowYearKey] = showYear
             }
         }
     }
@@ -261,6 +280,35 @@ internal fun Sparkline(points: List<SparkPoint>, modifier: Modifier = Modifier) 
                 LineCartesianLayer.rememberLine(LineCartesianLayer.LineFill.single(Fill(lineColor))),
             ),
             rangeProvider = SparklineYRangeProvider,
+        ),
+        startAxis = VerticalAxis.rememberStart(
+            line = null,
+            tick = null,
+            label = rememberAxisLabelComponent(style = labelStyle),
+            guideline = rememberAxisGuidelineComponent(fill = Fill(axisColor)),
+            valueFormatter = remember {
+                CartesianValueFormatter { _, value, _ -> InsightMath.formatNumber(value, 0) }
+            },
+            itemPlacer = remember { VerticalAxis.ItemPlacer.count(count = { 3 }) },
+        ),
+        bottomAxis = HorizontalAxis.rememberBottom(
+            line = rememberAxisLineComponent(fill = Fill(axisColor)),
+            tick = rememberAxisTickComponent(fill = Fill(axisColor)),
+            label = rememberAxisLabelComponent(style = labelStyle),
+            guideline = null,
+            valueFormatter = remember(months) {
+                CartesianValueFormatter { context, value, _ ->
+                    val useYear = context.model.extraStore.getOrNull(SparklineShowYearKey) == true
+                    if (useYear) formatMonthYear(value.toLong(), months) else formatMonthDay(value.toLong(), months)
+                }
+            },
+            itemPlacer = remember {
+                HorizontalAxis.ItemPlacer.aligned(
+                    spacing = { (it.getOrNull(SparklineLabelSpacingKey) ?: 1).coerceAtLeast(1) },
+                    offset = { (it.getOrNull(SparklineLabelOffsetKey) ?: 0).coerceAtLeast(0) },
+                    addExtremeLabelPadding = false,
+                )
+            },
         ),
         getXStep = { _, _, _ -> 1.0 },
     )
