@@ -465,7 +465,7 @@ class SharedLogicAndroidHostTest {
             ),
         )
 
-        // At index 0 -> no preceding set, stays blank.
+        // At index 0 -> no preceding set, rejected and stays blank.
         val atIndexZero = WorkoutSessionUiState(
             loading = false,
             exercises = listOf(
@@ -476,10 +476,12 @@ class SharedLogicAndroidHostTest {
                 ),
             ),
         ).setSetTypeAt(exerciseIndex = 0, setIndex = 0, setType = SetType.DROP)
+        assertEquals(SetType.NORMAL, atIndexZero.exercises[0].sets[0].setType)
         assertEquals("", atIndexZero.exercises[0].sets[0].actualWeight)
 
-        // Preceded by warmup -> stays blank.
+        // Preceded by warmup -> rejected and stays blank.
         val afterWarmup = state.setSetTypeAt(exerciseIndex = 0, setIndex = 1, setType = SetType.DROP)
+        assertEquals(SetType.NORMAL, afterWarmup.exercises[0].sets[1].setType)
         assertEquals("", afterWarmup.exercises[0].sets[1].actualWeight)
 
         // Preceded by normal set with targetWeight=100 (actual blank) -> falls back to target weight -> 80.
@@ -599,5 +601,211 @@ class SharedLogicAndroidHostTest {
         assertEquals("80kg x 8", addedNormalBeforeDrop.previousSet(1))
         assertNull(addedNormalBeforeDrop.previousSet(2))
         assertEquals("60kg x 10", addedNormalBeforeDrop.previousSet(3))
+    }
+
+    @Test
+    fun sessionHasRestTimerAfterSuppressesIndicatorOnlyBeforeDropSet() {
+        val exercise = DraftSessionExercise(
+            id = 10L,
+            exercise = bench,
+            sets = listOf(
+                DraftSessionSet(setType = SetType.WARMUP),
+                DraftSessionSet(setType = SetType.DROP),
+                DraftSessionSet(setType = SetType.NORMAL),
+                DraftSessionSet(setType = SetType.NORMAL),
+                DraftSessionSet(setType = SetType.DROP),
+                DraftSessionSet(setType = SetType.DROP),
+            ),
+        )
+
+        assertFalse(exercise.hasRestTimerAfter(0)) // warmup -> drop
+        assertTrue(exercise.hasRestTimerAfter(1))  // drop -> normal
+        assertTrue(exercise.hasRestTimerAfter(2))  // normal -> normal
+        assertFalse(exercise.hasRestTimerAfter(3)) // normal -> drop
+        assertFalse(exercise.hasRestTimerAfter(4)) // drop -> drop
+        assertTrue(exercise.hasRestTimerAfter(5))  // final drop -> end
+        assertFalse(exercise.hasRestTimerAfter(-1))
+        assertFalse(exercise.hasRestTimerAfter(6))
+    }
+
+    @Test
+    fun routineHasRestTimerAfterSuppressesIndicatorOnlyBeforeDropSet() {
+        val workSet = DraftWorkSet(
+            id = 1L,
+            exercise = bench,
+            sets = listOf(
+                DraftSet(setType = SetType.NORMAL),
+                DraftSet(setType = SetType.NORMAL),
+                DraftSet(setType = SetType.DROP),
+                DraftSet(setType = SetType.DROP),
+            ),
+        )
+
+        assertTrue(workSet.hasRestTimerAfter(0))  // normal -> normal
+        assertFalse(workSet.hasRestTimerAfter(1)) // normal -> drop
+        assertFalse(workSet.hasRestTimerAfter(2)) // drop -> drop
+        assertTrue(workSet.hasRestTimerAfter(3))  // final drop -> end
+        assertFalse(workSet.hasRestTimerAfter(-1))
+        assertFalse(workSet.hasRestTimerAfter(4))
+    }
+
+    @Test
+    fun removingSetBetweenCompletedSetAndDropSetCancelsRestTimer() {
+        val state = WorkoutSessionUiState(
+            loading = false,
+            exercises = listOf(
+                DraftSessionExercise(
+                    id = 10L,
+                    exercise = bench,
+                    sets = listOf(
+                        DraftSessionSet(actualWeight = "100", actualReps = "8", setType = SetType.NORMAL),
+                        DraftSessionSet(actualWeight = "100", actualReps = "8", setType = SetType.NORMAL),
+                        DraftSessionSet(actualWeight = "80", actualReps = "10", setType = SetType.DROP),
+                    ),
+                ),
+            ),
+        ).toggleCompletedAt(exerciseIndex = 0, setIndex = 0, now = 1_000L)
+        assertTrue(state.isRestTimerOn(exerciseId = 10L, setIndex = 0))
+
+        val afterRemoval = state.removeSetAt(exerciseIndex = 0, setIndex = 1)
+        assertEquals(2, afterRemoval.exercises[0].sets.size)
+        assertNull(afterRemoval.restTimer)
+    }
+
+    @Test
+    fun canBeDropSetRequiresPrecedingNormalOrDropSet() {
+        val sessionExercise = DraftSessionExercise(
+            id = 10L,
+            exercise = bench,
+            sets = listOf(
+                DraftSessionSet(setType = SetType.WARMUP),
+                DraftSessionSet(setType = SetType.NORMAL),
+                DraftSessionSet(setType = SetType.NORMAL),
+                DraftSessionSet(setType = SetType.DROP),
+                DraftSessionSet(setType = SetType.DROP),
+            ),
+        )
+        assertFalse(sessionExercise.canBeDropSet(0))  // index 0
+        assertFalse(sessionExercise.canBeDropSet(1))  // after WARMUP
+        assertTrue(sessionExercise.canBeDropSet(2))   // after NORMAL
+        assertTrue(sessionExercise.canBeDropSet(3))   // after NORMAL
+        assertTrue(sessionExercise.canBeDropSet(4))   // after DROP
+        assertFalse(sessionExercise.canBeDropSet(-1)) // out of bounds
+        assertFalse(sessionExercise.canBeDropSet(5))  // out of bounds
+
+        val workSet = DraftWorkSet(
+            id = 1L,
+            exercise = bench,
+            sets = listOf(
+                DraftSet(setType = SetType.WARMUP),
+                DraftSet(setType = SetType.NORMAL),
+                DraftSet(setType = SetType.NORMAL),
+                DraftSet(setType = SetType.DROP),
+                DraftSet(setType = SetType.DROP),
+            ),
+        )
+        assertFalse(workSet.canBeDropSet(0))
+        assertFalse(workSet.canBeDropSet(1))
+        assertTrue(workSet.canBeDropSet(2))
+        assertTrue(workSet.canBeDropSet(3))
+        assertTrue(workSet.canBeDropSet(4))
+        assertFalse(workSet.canBeDropSet(-1))
+        assertFalse(workSet.canBeDropSet(5))
+    }
+
+    @Test
+    fun sessionDemotesOrphanedDropSetsOnSetTypeChangeAndRemoval() {
+        val initial = WorkoutSessionUiState(
+            loading = false,
+            exercises = listOf(
+                DraftSessionExercise(
+                    id = 10L,
+                    exercise = bench,
+                    sets = listOf(
+                        DraftSessionSet(actualWeight = "100", actualReps = "8", setType = SetType.NORMAL),
+                        DraftSessionSet(actualWeight = "80", actualReps = "10", setType = SetType.DROP),
+                        DraftSessionSet(actualWeight = "60", actualReps = "12", setType = SetType.DROP),
+                    ),
+                ),
+            ),
+        )
+
+        // Switching set 0 to WARMUP demotes set 1 to NORMAL while keeping set 2 as DROP.
+        val afterWarmupChange = initial.setSetTypeAt(exerciseIndex = 0, setIndex = 0, setType = SetType.WARMUP)
+        assertEquals(
+            listOf(SetType.WARMUP, SetType.NORMAL, SetType.DROP),
+            afterWarmupChange.exercises[0].sets.map { it.setType },
+        )
+
+        // Removing set 0 demotes the new set 0 to NORMAL while keeping the trailing DROP valid.
+        val afterFirstRemoval = initial.removeSetAt(exerciseIndex = 0, setIndex = 0)
+        assertEquals(
+            listOf(SetType.NORMAL, SetType.DROP),
+            afterFirstRemoval.exercises[0].sets.map { it.setType },
+        )
+
+        // Removing a NORMAL set between a completed WARMUP (with active timer) and a DROP
+        // demotes the DROP to NORMAL and preserves the rest timer.
+        val warmupWithTimer = WorkoutSessionUiState(
+            loading = false,
+            exercises = listOf(
+                DraftSessionExercise(
+                    id = 10L,
+                    exercise = bench,
+                    sets = listOf(
+                        DraftSessionSet(actualWeight = "40", actualReps = "10", setType = SetType.WARMUP),
+                        DraftSessionSet(actualWeight = "100", actualReps = "8", setType = SetType.NORMAL),
+                        DraftSessionSet(actualWeight = "80", actualReps = "10", setType = SetType.DROP),
+                    ),
+                ),
+            ),
+        ).toggleCompletedAt(exerciseIndex = 0, setIndex = 0, now = 1_000L)
+        assertTrue(warmupWithTimer.isRestTimerOn(exerciseId = 10L, setIndex = 0))
+
+        val afterMiddleRemoval = warmupWithTimer.removeSetAt(exerciseIndex = 0, setIndex = 1)
+        assertEquals(
+            listOf(SetType.WARMUP, SetType.NORMAL),
+            afterMiddleRemoval.exercises[0].sets.map { it.setType },
+        )
+        assertTrue(afterMiddleRemoval.isRestTimerOn(exerciseId = 10L, setIndex = 0))
+    }
+
+    @Test
+    fun routineEnforcesDropSetOrderingOnSetTypeChangeAndRemoval() {
+        val routine = RoutineDetailUiState(
+            loading = false,
+            workSets = listOf(
+                DraftWorkSet(
+                    id = 1L,
+                    exercise = bench,
+                    sets = listOf(
+                        DraftSet(weight = "40", rawWeight = 40.0, setType = SetType.WARMUP),
+                        DraftSet(weight = "100", rawWeight = 100.0, setType = SetType.NORMAL),
+                        DraftSet(weight = "80", rawWeight = 80.0, setType = SetType.DROP),
+                        DraftSet(weight = "60", rawWeight = 60.0, setType = SetType.DROP),
+                    ),
+                ),
+            ),
+        )
+
+        // Reject DROP at index 0 and right after WARMUP.
+        val rejectIndexZero = routine.setSetTypeAt(workSetIndex = 0, setIndex = 0, setType = SetType.DROP)
+        assertEquals(SetType.WARMUP, rejectIndexZero.workSets[0].sets[0].setType)
+        val rejectAfterWarmup = routine.setSetTypeAt(workSetIndex = 0, setIndex = 1, setType = SetType.DROP)
+        assertEquals(SetType.NORMAL, rejectAfterWarmup.workSets[0].sets[1].setType)
+
+        // Switching set 1 to WARMUP demotes set 2 to NORMAL while keeping set 3 as DROP.
+        val afterWarmupChange = routine.setSetTypeAt(workSetIndex = 0, setIndex = 1, setType = SetType.WARMUP)
+        assertEquals(
+            listOf(SetType.WARMUP, SetType.WARMUP, SetType.NORMAL, SetType.DROP),
+            afterWarmupChange.workSets[0].sets.map { it.setType },
+        )
+
+        // Removing set 1 (NORMAL) after set 0 (WARMUP) demotes set 2 (DROP) to NORMAL, keeping set 3 as DROP.
+        val afterRemoval = routine.removeSetAt(workSetIndex = 0, setIndex = 1)
+        assertEquals(
+            listOf(SetType.WARMUP, SetType.NORMAL, SetType.DROP),
+            afterRemoval.workSets[0].sets.map { it.setType },
+        )
     }
 }

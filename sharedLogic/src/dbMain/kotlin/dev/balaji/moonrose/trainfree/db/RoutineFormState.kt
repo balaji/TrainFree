@@ -39,6 +39,24 @@ data class DraftWorkSet(
 
     /** Count of normal working sets (excluding warm-up and drop sets), used by read-only routine summaries ("3 x Bench Press"). */
     val workingSetCount: Int get() = sets.count { it.setType == SetType.NORMAL }
+
+    /**
+     * Whether a rest timer runs after the set at [setIndex] during a session.
+     * Suppressed when the next set is a drop set (performed immediately with no rest).
+     */
+    fun hasRestTimerAfter(setIndex: Int): Boolean =
+        setIndex in sets.indices && sets.getOrNull(setIndex + 1)?.setType != SetType.DROP
+
+    /**
+     * Whether the set at [setIndex] may be marked as a drop set.
+     * A drop set must immediately follow a working set ([SetType.NORMAL] or [SetType.DROP]),
+     * so the first set and sets directly after a warm-up cannot be drop sets.
+     */
+    fun canBeDropSet(setIndex: Int): Boolean {
+        if (setIndex !in sets.indices) return false
+        val prevType = sets.getOrNull(setIndex - 1)?.setType ?: return false
+        return prevType == SetType.NORMAL || prevType == SetType.DROP
+    }
 }
 
 data class RoutineDetailUiState(
@@ -56,6 +74,7 @@ data class RoutineDetailUiState(
         val ws = workSets.getOrNull(workSetIndex) ?: return this
         val set = ws.sets.getOrNull(setIndex) ?: return this
         if (set.setType == setType) return this
+        if (setType == SetType.DROP && !ws.canBeDropSet(setIndex)) return this
 
         var nextSet = set.copy(setType = setType)
         if (setType == SetType.DROP && set.weight.isBlank() && set.rawWeight == null) {
@@ -81,12 +100,51 @@ data class RoutineDetailUiState(
         return copy(
             workSets = workSets.mapIndexed { i, item ->
                 if (i == workSetIndex) {
-                    item.copy(sets = item.sets.mapIndexed { sIdx, s -> if (sIdx == setIndex) nextSet else s })
+                    item.copy(
+                        sets = item.sets
+                            .mapIndexed { sIdx, s -> if (sIdx == setIndex) nextSet else s }
+                            .demoteOrphanedDropSets(),
+                    )
                 } else {
                     item
                 }
             },
         )
+    }
+
+    internal fun removeSetAt(workSetIndex: Int, setIndex: Int): RoutineDetailUiState {
+        val ws = workSets.getOrNull(workSetIndex) ?: return this
+        if (setIndex !in ws.sets.indices) return this
+        return copy(
+            workSets = workSets.mapIndexed { i, item ->
+                if (i == workSetIndex) {
+                    item.copy(
+                        sets = item.sets
+                            .filterIndexed { idx, _ -> idx != setIndex }
+                            .demoteOrphanedDropSets(),
+                    )
+                } else {
+                    item
+                }
+            },
+        )
+    }
+
+    private fun List<DraftSet>.demoteOrphanedDropSets(): List<DraftSet> {
+        var prevType: SetType? = null
+        return map { set ->
+            val normalized = if (
+                set.setType == SetType.DROP &&
+                prevType != SetType.NORMAL &&
+                prevType != SetType.DROP
+            ) {
+                set.copy(setType = SetType.NORMAL)
+            } else {
+                set
+            }
+            prevType = normalized.setType
+            normalized
+        }
     }
 }
 
@@ -246,9 +304,7 @@ class RoutineFormState(private val routineId: Long, initialName: String) {
     }
 
     fun removeSet(workSetIndex: Int, setIndex: Int) {
-        updateWorkSet(workSetIndex) { ws ->
-            ws.copy(sets = ws.sets.filterIndexed { i, _ -> i != setIndex })
-        }
+        _uiState.value = _uiState.value.removeSetAt(workSetIndex, setIndex)
     }
 
     fun save(onSaved: () -> Unit) {
