@@ -1010,6 +1010,7 @@ private fun SessionExerciseCard(
                 previous = exercise.previousSet(setIdx),
                 isLiveSession = isLiveSession,
                 canComplete = exercise.isSetReadyToComplete(setIdx),
+                canBeDropSet = exercise.canBeDropSet(setIdx),
                 usesPlateKeypad = exercise.usesPlateKeyboard,
                 plateKeypadActive = plateKeypadSetIndex == setIdx,
                 listHeightPx = listHeightPx,
@@ -1030,7 +1031,10 @@ private fun SessionExerciseCard(
                         totalSeconds = restTotalSeconds,
                     )
                 } else {
-                    RestTimerIndicatorRow(durationSeconds = restTimerDurationSeconds)
+                    RestTimerIndicatorRow(
+                        durationSeconds = restTimerDurationSeconds,
+                        showLabel = exercise.hasRestTimerAfter(setIdx),
+                    )
                 }
             }
         }
@@ -1060,6 +1064,7 @@ private fun SessionSetRow(
     previous: String?,
     isLiveSession: Boolean,
     canComplete: Boolean,
+    canBeDropSet: Boolean,
     usesPlateKeypad: Boolean,
     plateKeypadActive: Boolean,
     listHeightPx: Int,
@@ -1183,6 +1188,7 @@ private fun SessionSetRow(
                 workingSetNumber = workingSetNumber,
                 onSetTypeChange = onSetTypeChange,
                 cellWidth = 36.dp,
+                allowDropSet = canBeDropSet,
             )
             Text(
                 previous ?: "—",
@@ -1401,34 +1407,40 @@ private fun RestTimerCountdownRow(remainingSeconds: Long, totalSeconds: Long) {
 
 /**
  * Thin non-interactive divider row shown below a set to indicate the
- * configured rest timer duration (e.g. `---------- Rest timer: 2:00 ----------`).
+ * configured rest timer duration (e.g. `---------- Rest timer: 2:00 ----------`),
+ * or a plain divider line when [showLabel] is false (e.g. before a drop set).
  */
 @Composable
-internal fun RestTimerIndicatorRow(durationSeconds: Int) {
+internal fun RestTimerIndicatorRow(
+    durationSeconds: Int,
+    showLabel: Boolean = true,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 2.dp),
+            .padding(horizontal = 16.dp, vertical = if (showLabel) 2.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         HorizontalDivider(
             modifier = Modifier.weight(1f),
             color = MaterialTheme.colorScheme.outlineVariant,
         )
-        Text(
-            text = stringResource(
-                Res.string.rest_timer_indicator,
-                formatCountdown(durationSeconds.toLong()),
-            ),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 8.dp),
-        )
-        HorizontalDivider(
-            modifier = Modifier.weight(1f),
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
+        if (showLabel) {
+            Text(
+                text = stringResource(
+                    Res.string.rest_timer_indicator,
+                    formatCountdown(durationSeconds.toLong()),
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+            HorizontalDivider(
+                modifier = Modifier.weight(1f),
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+        }
     }
 }
 

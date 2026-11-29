@@ -565,6 +565,7 @@ private struct SessionExerciseSection: View {
                     fields: fields,
                     isLiveSession: isLiveSession,
                     readyToComplete: exercise.isSetReadyToComplete(setIndex: Int32(setIdx)),
+                    canBeDropSet: exercise.canBeDropSet(setIndex: Int32(setIdx)),
                     plateKeyboard: exercise.usesPlateKeyboard ? plateKeyboard : nil,
                     plateNumericMode: plateNumericMode,
                     onOpenPlateKeypad: {
@@ -631,7 +632,10 @@ private struct SessionExerciseSection: View {
                         )
                             .listRowSeparator(.hidden)
                     } else {
-                        RestTimerIndicatorRow(durationSeconds: restTimerDurationSeconds)
+                        RestTimerIndicatorRow(
+                            durationSeconds: restTimerDurationSeconds,
+                            showLabel: exercise.hasRestTimerAfter(setIndex: Int32(setIdx))
+                        )
                             .listRowSeparator(.hidden)
                             .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                     }
@@ -665,6 +669,7 @@ private struct SessionSetRow: View {
     /// `DraftSessionExercise.isSetReadyToComplete`, so the gating rule lives
     /// in Kotlin).
     let readyToComplete: Bool
+    let canBeDropSet: Bool
     /// Non-nil only for barbell exercises; switches the weight input to the
     /// custom plate keyboard.
     let plateKeyboard: BarbellKeyboardState?
@@ -692,6 +697,7 @@ private struct SessionSetRow: View {
                 setType: set.setType,
                 workingSetNumber: workingSetNumber,
                 width: 28,
+                allowDropSet: canBeDropSet,
                 onSetTypeChange: onSetTypeChange
             )
 
@@ -865,9 +871,11 @@ private struct RestTimerCountdownRow: View {
 }
 
 /// Thin non-interactive divider row shown below a set to indicate the
-/// configured rest timer duration (e.g. `---------- Rest timer: 2:00 ----------`).
+/// configured rest timer duration (e.g. `---------- Rest timer: 2:00 ----------`),
+/// or a plain divider line when `showLabel` is false (e.g. before a drop set).
 struct RestTimerIndicatorRow: View {
     let durationSeconds: Int
+    var showLabel: Bool = true
 
     private var formattedDuration: String {
         let clamped = max(0, durationSeconds)
@@ -879,14 +887,16 @@ struct RestTimerIndicatorRow: View {
     var body: some View {
         HStack(spacing: 8) {
             line
-            Text(L10n.restTimerIndicator(formattedDuration))
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-                .lineLimit(1)
-            line
+            if showLabel {
+                Text(L10n.restTimerIndicator(formattedDuration))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                line
+            }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, showLabel ? 2 : 8)
     }
 
     private var line: some View {

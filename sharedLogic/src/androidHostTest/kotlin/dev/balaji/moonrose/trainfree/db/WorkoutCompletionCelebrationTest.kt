@@ -8,6 +8,7 @@ import dev.balaji.moonrose.trainfree.model.WeightUnit
 import dev.balaji.moonrose.trainfree.model.buildWorkoutCompletionCelebration
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class WorkoutCompletionCelebrationTest {
@@ -169,18 +170,75 @@ class WorkoutCompletionCelebrationTest {
     }
 
     @Test
-    fun detectNewOneRepMaxesReturnsEmptyWhenNoPriorHistory() {
+    fun detectNewOneRepMaxesIncludesFirstTimeExercisesWithNullGain() {
         val details = listOf(
-            detail(exerciseId = 10L, position = 1, actualWeight = 100.0, actualReps = 5),
+            detail(exerciseId = 10L, position = 1, actualWeight = 90.0, actualReps = 5),
+            detail(exerciseId = 10L, position = 2, actualWeight = 100.0, actualReps = 6),
+            // Warmup-only first-time exercise should still be excluded
+            detail(exerciseId = 20L, position = 3, setType = SetType.WARMUP, actualWeight = 50.0, actualReps = 5),
+            // Second first-time exercise preserves workout order
+            detail(exerciseId = 30L, position = 4, actualWeight = 60.0, actualReps = 1),
         )
         val result = detectNewOneRepMaxes(
             keptDetails = details,
             priorSets = emptyList(),
-            exerciseNames = mapOf(10L to "Barbell Squat"),
+            exerciseNames = mapOf(
+                10L to "Barbell Squat",
+                20L to "Leg Extension",
+                30L to "Overhead Press",
+            ),
             formula = OneRmFormula.EPLEY,
             displayUnit = WeightUnit.METRIC,
         )
-        assertTrue(result.isEmpty())
+        assertEquals(2, result.size)
+        assertEquals(10L, result[0].exerciseId)
+        assertEquals("Barbell Squat", result[0].exerciseName)
+        assertEquals("120", result[0].formattedNewOneRm)
+        assertNull(result[0].formattedGain)
+        assertNull(result[0].previousOneRm)
+
+        assertEquals(30L, result[1].exerciseId)
+        assertEquals("Overhead Press", result[1].exerciseName)
+        assertEquals("60", result[1].formattedNewOneRm)
+        assertNull(result[1].formattedGain)
+        assertNull(result[1].previousOneRm)
+    }
+
+    @Test
+    fun detectNewOneRepMaxesCombinesImprovementsAndFirstTimeExercises() {
+        val details = listOf(
+            // Exercise 20: improved over prior 100 -> 105 (+5)
+            detail(exerciseId = 20L, position = 1, actualWeight = 90.0, actualReps = 5),
+            // Exercise 50: first time ever -> 80 (no prior)
+            detail(exerciseId = 50L, position = 2, actualWeight = 80.0, actualReps = 1),
+            // Exercise 30: tied prior 120 -> excluded
+            detail(exerciseId = 30L, position = 3, actualWeight = 120.0, actualReps = 1),
+        )
+        val prior = listOf(
+            ExerciseSetLoadRow(exerciseId = 20L, actualWeight = 100.0, actualReps = 1, weightUnit = WeightUnit.METRIC),
+            ExerciseSetLoadRow(exerciseId = 30L, actualWeight = 120.0, actualReps = 1, weightUnit = WeightUnit.METRIC),
+        )
+        val result = detectNewOneRepMaxes(
+            keptDetails = details,
+            priorSets = prior,
+            exerciseNames = mapOf(
+                20L to "Barbell Bench Press",
+                30L to "Barbell Squat",
+                50L to "Incline Dumbbell Press",
+            ),
+            formula = OneRmFormula.EPLEY,
+            displayUnit = WeightUnit.METRIC,
+        )
+        assertEquals(2, result.size)
+        assertEquals(20L, result[0].exerciseId)
+        assertEquals("105", result[0].formattedNewOneRm)
+        assertEquals("5", result[0].formattedGain)
+        assertEquals(100.0, result[0].previousOneRm)
+
+        assertEquals(50L, result[1].exerciseId)
+        assertEquals("80", result[1].formattedNewOneRm)
+        assertNull(result[1].formattedGain)
+        assertNull(result[1].previousOneRm)
     }
 
     @Test

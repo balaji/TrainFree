@@ -45,7 +45,6 @@ internal fun detectNewOneRepMaxes(
                 formula.estimate(weight, row.actualReps)
             }
         }
-    if (priorBestByExercise.isEmpty()) return emptyList()
 
     val currentByExercise = keptDetails
         .filter { detail ->
@@ -57,24 +56,36 @@ internal fun detectNewOneRepMaxes(
 
     val achievements = mutableListOf<NewOneRepMaxAchievement>()
     for ((exerciseId, sets) in currentByExercise) {
-        val priorBest = priorBestByExercise[exerciseId] ?: continue
         val exerciseName = exerciseNames[exerciseId]?.takeIf { it.isNotBlank() } ?: continue
         val currentBest = sets.maxOf { detail ->
             val weight = detail.weightUnit.convertWeight(detail.actualWeight!!, displayUnit)
             formula.estimate(weight, detail.actualReps!!)
         }
         val currentTenths = round(currentBest * 10.0).toLong()
-        val priorTenths = round(priorBest * 10.0).toLong()
-        if (currentTenths > priorTenths) {
-            val gainDisplay = (currentTenths - priorTenths) / 10.0
+        if (currentTenths <= 0L) continue
+        val priorBest = priorBestByExercise[exerciseId]
+        if (priorBest == null) {
             achievements += NewOneRepMaxAchievement(
                 exerciseId = exerciseId,
                 exerciseName = exerciseName,
                 formattedNewOneRm = InsightMath.formatNumber(currentBest, 1),
-                formattedGain = InsightMath.formatNumber(gainDisplay, 1),
+                formattedGain = null,
                 newOneRm = currentBest,
-                previousOneRm = priorBest,
+                previousOneRm = null,
             )
+        } else {
+            val priorTenths = round(priorBest * 10.0).toLong()
+            if (currentTenths > priorTenths) {
+                val gainDisplay = (currentTenths - priorTenths) / 10.0
+                achievements += NewOneRepMaxAchievement(
+                    exerciseId = exerciseId,
+                    exerciseName = exerciseName,
+                    formattedNewOneRm = InsightMath.formatNumber(currentBest, 1),
+                    formattedGain = InsightMath.formatNumber(gainDisplay, 1),
+                    newOneRm = currentBest,
+                    previousOneRm = priorBest,
+                )
+            }
         }
     }
     return achievements

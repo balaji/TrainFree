@@ -34,7 +34,10 @@ internal actual fun rememberBackupExporter(
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
-                    val stream = context.contentResolver.openOutputStream(uri)
+                    // Use "wt" (write + truncate): Android 10+ does not truncate
+                    // existing SAF documents in default "w" mode, which leaves
+                    // trailing bytes behind when overwriting a larger backup.
+                    val stream = context.contentResolver.openOutputStream(uri, "wt")
                         ?: error("Could not open output stream")
                     stream.use { output ->
                         output.write(json.toByteArray(Charsets.UTF_8))

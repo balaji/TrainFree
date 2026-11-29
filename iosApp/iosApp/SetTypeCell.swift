@@ -9,15 +9,23 @@ struct SetTypeCell: View {
     let setType: SetType
     let workingSetNumber: Int
     let width: CGFloat
+    var allowDropSet: Bool = true
     let onSetTypeChange: (SetType) -> Void
 
     /// Listed explicitly rather than read off the Kotlin enum, which doesn't
     /// bridge its entries to Swift; a new SetType has to be added here too.
     private static let options: [SetType] = [.normal, .warmup, .drop]
 
+    private var availableOptions: [SetType] {
+        if allowDropSet || setType == .drop {
+            return Self.options
+        }
+        return Self.options.filter { $0 != .drop }
+    }
+
     var body: some View {
         Menu {
-            ForEach(Self.options, id: \.name) { option in
+            ForEach(availableOptions, id: \.name) { option in
                 Button {
                     onSetTypeChange(option)
                 } label: {
