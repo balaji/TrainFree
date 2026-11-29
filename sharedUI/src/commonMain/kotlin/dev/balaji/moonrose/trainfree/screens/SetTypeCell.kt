@@ -37,9 +37,15 @@ internal fun SetTypeCell(
     onSetTypeChange: (SetType) -> Unit,
     cellWidth: Dp,
     modifier: Modifier = Modifier,
+    allowDropSet: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val menuLabel = stringResource(Res.string.set_type)
+    val options = if (allowDropSet || setType == SetType.DROP) {
+        SetType.entries
+    } else {
+        SetType.entries.filter { it != SetType.DROP }
+    }
 
     Box(modifier = modifier) {
         Text(
@@ -54,7 +60,7 @@ internal fun SetTypeCell(
             color = setTypeColor(setType),
         )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            SetType.entries.forEach { option ->
+            options.forEach { option ->
                 DropdownMenuItem(
                     text = {
                         Text(

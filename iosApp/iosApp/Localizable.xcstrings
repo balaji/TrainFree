@@ -5030,6 +5030,13 @@
         "en": { "stringUnit": { "state": "translated", "value": "+%1$@ %2$@" } }
       }
     },
+    "workout_complete_1rm_first": {
+      "extractionState": "manual",
+      "localizations": {
+        "sv": { "stringUnit": { "state": "translated", "value": "Första PB" } },
+        "en": { "stringUnit": { "state": "translated", "value": "First PR" } }
+      }
+    },
     "exercise_history_metric_1rm": {
       "extractionState": "manual",
       "localizations": {

@@ -272,6 +272,7 @@ private struct ExerciseCardView: View {
                         setType: set.setType,
                         workingSetNumber: workingSetNumber(setIdx),
                         width: 28,
+                        allowDropSet: workSet.canBeDropSet(setIndex: Int32(setIdx)),
                         onSetTypeChange: { setType in
                             formState.setSetType(
                                 workSetIndex: Int32(wsIndex),
@@ -322,7 +323,10 @@ private struct ExerciseCardView: View {
                 }
                 .padding(.vertical, 4)
 
-                RestTimerIndicatorRow(durationSeconds: restTimerDurationSeconds)
+                RestTimerIndicatorRow(
+                    durationSeconds: restTimerDurationSeconds,
+                    showLabel: workSet.hasRestTimerAfter(setIndex: Int32(setIdx))
+                )
             }
 
             Button {

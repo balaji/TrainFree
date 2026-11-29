@@ -10,10 +10,13 @@ data class NewOneRepMaxAchievement(
     val exerciseName: String,
     /** New estimated 1RM in [WorkoutCompletionCelebration.weightUnit], pre-formatted (e.g. "102.5"). */
     val formattedNewOneRm: String,
-    /** Positive improvement over previous all-time best in [WorkoutCompletionCelebration.weightUnit], pre-formatted (e.g. "5"). */
-    val formattedGain: String,
+    /**
+     * Positive improvement over previous all-time best in [WorkoutCompletionCelebration.weightUnit],
+     * pre-formatted (e.g. "5"), or `null` when this is the first recorded 1RM for the exercise.
+     */
+    val formattedGain: String?,
     val newOneRm: Double,
-    val previousOneRm: Double,
+    val previousOneRm: Double?,
 )
 
 /**

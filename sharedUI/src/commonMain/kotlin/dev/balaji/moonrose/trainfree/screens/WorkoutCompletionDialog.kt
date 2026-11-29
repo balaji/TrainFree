@@ -229,12 +229,17 @@ private fun OneRepMaxHighlightCard(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
                             )
+                            val gain = achievement.formattedGain
                             Text(
-                                text = stringResource(
-                                    Res.string.workout_complete_1rm_gain,
-                                    achievement.formattedGain,
-                                    unitLabel,
-                                ),
+                                text = if (gain != null) {
+                                    stringResource(
+                                        Res.string.workout_complete_1rm_gain,
+                                        gain,
+                                        unitLabel,
+                                    )
+                                } else {
+                                    stringResource(Res.string.workout_complete_1rm_first)
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
                             )

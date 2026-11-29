@@ -638,6 +638,7 @@ private fun ExerciseCard(
                         workingSetNumber = workingSetNumber,
                         onSetTypeChange = { onSetTypeChange(setIdx, it) },
                         cellWidth = 40.dp,
+                        allowDropSet = workSet.canBeDropSet(setIdx),
                     )
                     CompactInput(
                         value = set.weight,
@@ -688,7 +689,10 @@ private fun ExerciseCard(
                         )
                     }
                 }
-                RestTimerIndicatorRow(durationSeconds = restTimerDurationSeconds)
+                RestTimerIndicatorRow(
+                    durationSeconds = restTimerDurationSeconds,
+                    showLabel = workSet.hasRestTimerAfter(setIdx),
+                )
             }
 
             // Add set

@@ -97,6 +97,24 @@ data class DraftSessionExercise(
         sets.getOrNull(setIndex)?.meetsRequirements(type) ?: false
 
     /**
+     * Whether a rest timer runs after completing the set at [setIndex].
+     * Suppressed when the next set is a drop set (performed immediately with no rest).
+     */
+    fun hasRestTimerAfter(setIndex: Int): Boolean =
+        setIndex in sets.indices && sets.getOrNull(setIndex + 1)?.setType != SetType.DROP
+
+    /**
+     * Whether the set at [setIndex] may be marked as a drop set.
+     * A drop set must immediately follow a working set ([SetType.NORMAL] or [SetType.DROP]),
+     * so the first set and sets directly after a warm-up cannot be drop sets.
+     */
+    fun canBeDropSet(setIndex: Int): Boolean {
+        if (setIndex !in sets.indices) return false
+        val prevType = sets.getOrNull(setIndex - 1)?.setType ?: return false
+        return prevType == SetType.NORMAL || prevType == SetType.DROP
+    }
+
+    /**
      * 1-based working-set number for the set at [setIndex] (counting normal sets
      * up to and including [setIndex]). Warm-up and drop sets display a letter
      * marker instead of this number.
@@ -199,19 +217,25 @@ data class WorkoutSessionUiState(
         if (exercise.sets.size <= 1) return removeExerciseAt(exerciseIndex)
 
         val targetExId = exercise.id
+        val remainingSets = exercise.sets
+            .filterIndexed { idx, _ -> idx != setIndex }
+            .demoteOrphanedDropSets()
         val nextTimer = restTimer?.let { timer ->
             if (timer.exerciseId != targetExId) {
                 timer
-            } else when {
-                timer.setIndex == setIndex -> null
-                timer.setIndex > setIndex -> timer.copy(setIndex = timer.setIndex - 1)
-                else -> timer
+            } else {
+                val shifted = when {
+                    timer.setIndex == setIndex -> null
+                    timer.setIndex > setIndex -> timer.copy(setIndex = timer.setIndex - 1)
+                    else -> timer
+                }
+                shifted?.takeIf { remainingSets.getOrNull(it.setIndex + 1)?.setType != SetType.DROP }
             }
         }
         return copy(
             exercises = exercises.mapIndexed { i, ex ->
                 if (i == exerciseIndex) {
-                    ex.copy(sets = ex.sets.filterIndexed { idx, _ -> idx != setIndex })
+                    ex.copy(sets = remainingSets)
                 } else {
                     ex
                 }
@@ -264,6 +288,7 @@ data class WorkoutSessionUiState(
         val exercise = exercises.getOrNull(exerciseIndex) ?: return this
         val set = exercise.sets.getOrNull(setIndex) ?: return this
         if (set.setType == setType) return this
+        if (setType == SetType.DROP && !exercise.canBeDropSet(setIndex)) return this
 
         var nextSet = set.copy(setType = setType)
         if (setType == SetType.DROP && set.actualWeight.isBlank() && set.rawActualWeight == null) {
@@ -295,13 +320,34 @@ data class WorkoutSessionUiState(
         return copy(
             exercises = exercises.mapIndexed { i, ex ->
                 if (i == exerciseIndex) {
-                    ex.copy(sets = ex.sets.mapIndexed { sIdx, s -> if (sIdx == setIndex) nextSet else s })
+                    ex.copy(
+                        sets = ex.sets
+                            .mapIndexed { sIdx, s -> if (sIdx == setIndex) nextSet else s }
+                            .demoteOrphanedDropSets(),
+                    )
                 } else {
                     ex
                 }
             },
             restTimer = nextTimer,
         )
+    }
+
+    private fun List<DraftSessionSet>.demoteOrphanedDropSets(): List<DraftSessionSet> {
+        var prevType: SetType? = null
+        return map { set ->
+            val normalized = if (
+                set.setType == SetType.DROP &&
+                prevType != SetType.NORMAL &&
+                prevType != SetType.DROP
+            ) {
+                set.copy(setType = SetType.NORMAL)
+            } else {
+                set
+            }
+            prevType = normalized.setType
+            normalized
+        }
     }
 
     internal fun toggleCompletedAt(
@@ -313,9 +359,9 @@ data class WorkoutSessionUiState(
         val exercise = exercises.getOrNull(exerciseIndex) ?: return this
         val set = exercise.sets.getOrNull(setIndex) ?: return this
         val nowCompleted = !set.completed && set.meetsRequirements(exercise.type)
-        val followedByDrop = exercise.sets.getOrNull(setIndex + 1)?.setType == SetType.DROP
+        val hasRestAfter = exercise.hasRestTimerAfter(setIndex)
         val nextTimer = when {
-            nowCompleted && followedByDrop -> null
+            nowCompleted && !hasRestAfter -> null
             nowCompleted -> RestTimerTarget(
                 exerciseId = exercise.id,
                 setIndex = setIndex,

@@ -181,7 +181,10 @@ private struct OneRepMaxHighlightCard: View {
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(Color.accentColor)
 
-                        Text(L10n.workoutComplete1RmGain(achievement.formattedGain, unitLabel))
+                        Text(
+                            achievement.formattedGain.map { L10n.workoutComplete1RmGain($0, unitLabel) }
+                                ?? L10n.workoutComplete1RmFirst
+                        )
                             .font(.caption.weight(.medium))
                             .foregroundStyle(.secondary)
                     }
