@@ -533,6 +533,7 @@ private fun MainTabs() {
         WorkoutCompletionDialog(
             celebration = celebration,
             onDismiss = { WorkoutSessionRepository.dismissCompletionCelebration() },
+            onUpdateRoutine = { WorkoutSessionRepository.updateRoutineFromCompletedWorkout() },
         )
     }
 

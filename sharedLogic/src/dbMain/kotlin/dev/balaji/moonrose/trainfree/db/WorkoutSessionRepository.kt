@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** Minimal snapshot of the in-progress session, for chrome that lives outside the session screen itself. */
 data class ActiveWorkoutSession(
@@ -99,6 +100,7 @@ internal fun summarizeCompletedSession(
     keptDetails: List<WorkoutSessionDetailEntity>,
     newOneRepMaxes: List<NewOneRepMaxAchievement> = emptyList(),
     weightUnit: WeightUnit = WeightUnit.METRIC,
+    canUpdateRoutine: Boolean = false,
 ): WorkoutCompletionCelebration {
     val nonWarmupDetails = keptDetails.filter { it.setType != SetType.WARMUP }
     val normalDetails = nonWarmupDetails.filter { it.setType == SetType.NORMAL }
@@ -118,6 +120,7 @@ internal fun summarizeCompletedSession(
         seed = completedAtMillis,
         newOneRepMaxes = newOneRepMaxes,
         weightUnit = weightUnit,
+        canUpdateRoutine = canUpdateRoutine,
     )
 }
 
@@ -138,6 +141,33 @@ object WorkoutSessionRepository {
 
     fun dismissCompletionCelebration() {
         _completionCelebration.value = null
+        pendingRoutineUpdate = null
+    }
+
+    /** Routine structure captured at finish, applied only if the user taps "update routine". */
+    private class PendingRoutineUpdate(
+        val sessionId: Long,
+        val routineId: Long,
+        val template: List<RoutineTemplateExercise>,
+    )
+
+    private var pendingRoutineUpdate: PendingRoutineUpdate? = null
+
+    /**
+     * Rewrites the finished workout's routine with the exercises, sets and
+     * reps/duration the user ended up doing (weights and distances left
+     * empty), then dismisses the completion pop-up.
+     */
+    fun updateRoutineFromCompletedWorkout() {
+        val celebration = _completionCelebration.value
+        val pending = pendingRoutineUpdate?.takeIf { it.sessionId == celebration?.sessionId }
+        dismissCompletionCelebration()
+        if (pending == null) return
+        repositoryScope.launch {
+            val unit = UserSettingsRepository.settings.first().weightUnit
+            AppDb.db.replaceRoutineStructure(pending.routineId, pending.template, unit, nowMillis())
+            GoogleDriveBackupManager.onWorkoutOrJournalChanged()
+        }
     }
 
     private var cachedFormState: WorkoutSessionFormState? = null
@@ -185,6 +215,7 @@ object WorkoutSessionRepository {
         cachedFormState = null
         _activeRestTimer.value = null
         _completionCelebration.value = null
+        pendingRoutineUpdate = null
     }
 
     /**
@@ -358,6 +389,7 @@ object WorkoutSessionRepository {
     }
 
     internal suspend fun finishPersisted(sessionId: Long) {
+        pendingRoutineUpdate = null
         val now = nowMillis()
         val details = AppDb.db.workoutSessionDetailDao().getForSession(sessionId)
         val exercisesById = details.map { it.exerciseId }.distinct().associateWith { id ->
@@ -394,6 +426,20 @@ object WorkoutSessionRepository {
             } else {
                 emptyList()
             }
+            // Compare against every row the user left in the workout (before
+            // pruning unfinished sets), so skipping a set isn't mistaken for
+            // removing it — only deliberate edits trigger the offer.
+            val routineId = session.routineId?.takeIf { AppDb.db.routineDao().findById(it) != null }
+            val sessionTemplate = sessionRoutineTemplate(details)
+            pendingRoutineUpdate = if (
+                routineId != null &&
+                sessionTemplate.isNotEmpty() &&
+                sessionTemplate != AppDb.db.routineTemplate(routineId)
+            ) {
+                PendingRoutineUpdate(sessionId, routineId, sessionTemplate)
+            } else {
+                null
+            }
             val exerciseNames = exercisesById.mapNotNull { (id, ex) -> ex?.let { id to it.name } }.toMap()
             val newOneRepMaxes = detectNewOneRepMaxes(
                 keptDetails = keptDetails,
@@ -410,6 +456,7 @@ object WorkoutSessionRepository {
                 keptDetails = keptDetails,
                 newOneRepMaxes = newOneRepMaxes,
                 weightUnit = settings.weightUnit,
+                canUpdateRoutine = pendingRoutineUpdate != null,
             )
         }
     }

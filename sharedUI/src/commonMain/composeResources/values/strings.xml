@@ -48,6 +48,7 @@
     </plurals>
     <string name="workout_complete_1rm_gain">+%1$s %2$s</string>
     <string name="workout_complete_1rm_first">First PR</string>
+    <string name="workout_complete_update_routine">Update Routine with Changes</string>
 
     <!-- Workout session / routine editor -->
     <string name="add_exercise_caps">ADD EXERCISE</string>

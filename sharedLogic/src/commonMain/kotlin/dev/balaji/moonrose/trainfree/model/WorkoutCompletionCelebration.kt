@@ -32,6 +32,12 @@ data class WorkoutCompletionCelebration(
     val emoji: String,
     val newOneRepMaxes: List<NewOneRepMaxAchievement> = emptyList(),
     val weightUnit: WeightUnit = WeightUnit.METRIC,
+    /**
+     * True when the workout was started from a routine and the user changed
+     * its exercises, sets, set types or reps/duration along the way, so the
+     * pop-up can offer to save that structure back to the routine.
+     */
+    val canUpdateRoutine: Boolean = false,
 )
 
 val CELEBRATORY_EMOJIS: List<String> = listOf("🎉", "💪", "🔥", "🏆", "🙌")
@@ -47,6 +53,7 @@ fun buildWorkoutCompletionCelebration(
     seed: Long,
     newOneRepMaxes: List<NewOneRepMaxAchievement> = emptyList(),
     weightUnit: WeightUnit = WeightUnit.METRIC,
+    canUpdateRoutine: Boolean = false,
 ): WorkoutCompletionCelebration {
     val emoji = if (newOneRepMaxes.isNotEmpty()) {
         TROPHY_EMOJI
@@ -62,5 +69,6 @@ fun buildWorkoutCompletionCelebration(
         emoji = emoji,
         newOneRepMaxes = newOneRepMaxes,
         weightUnit = weightUnit,
+        canUpdateRoutine = canUpdateRoutine,
     )
 }

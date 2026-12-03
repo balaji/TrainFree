@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +51,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun WorkoutCompletionDialog(
     celebration: WorkoutCompletionCelebration,
     onDismiss: () -> Unit,
+    onUpdateRoutine: () -> Unit = {},
 ) {
     val haptics = LocalHapticFeedback.current
     val emojiScale = remember(celebration.sessionId) { Animatable(0.55f) }
@@ -154,6 +156,15 @@ internal fun WorkoutCompletionDialog(
                         .padding(top = 4.dp),
                 ) {
                     Text(stringResource(Res.string.ok))
+                }
+
+                if (celebration.canUpdateRoutine) {
+                    OutlinedButton(
+                        onClick = onUpdateRoutine,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(Res.string.workout_complete_update_routine))
+                    }
                 }
             }
         }
