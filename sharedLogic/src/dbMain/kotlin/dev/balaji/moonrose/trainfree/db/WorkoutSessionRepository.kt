@@ -166,6 +166,7 @@ object WorkoutSessionRepository {
         repositoryScope.launch {
             val unit = UserSettingsRepository.settings.first().weightUnit
             AppDb.db.replaceRoutineStructure(pending.routineId, pending.template, unit, nowMillis())
+            ProgramRepository.notifyRoutineStructureChanged()
             GoogleDriveBackupManager.onWorkoutOrJournalChanged()
         }
     }

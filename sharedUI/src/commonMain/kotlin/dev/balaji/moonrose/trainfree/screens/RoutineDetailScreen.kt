@@ -86,6 +86,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.balaji.moonrose.trainfree.db.DraftWorkSet
+import dev.balaji.moonrose.trainfree.db.ProgramRepository
 import dev.balaji.moonrose.trainfree.db.RoutineDetailUiState
 import dev.balaji.moonrose.trainfree.db.RoutineFormState
 import dev.balaji.moonrose.trainfree.db.UserSettingsRepository
@@ -114,6 +115,10 @@ fun RoutineDetailScreen(route: RoutineDetailRoute, onNavigate: (Route) -> Unit, 
     val settings by UserSettingsRepository.settings.collectAsState(initial = UserSettings())
     LaunchedEffect(formState, settings.weightUnit) {
         formState.setDisplayUnit(settings.weightUnit)
+    }
+    // Picks up "update routine" from the workout-complete pop-up shown over this screen.
+    LaunchedEffect(formState) {
+        ProgramRepository.routineStructureRevision.collect { formState.refreshIfStale() }
     }
     val startWorkout = rememberStartWorkoutHandler { workoutRoute ->
         onNavigate(workoutRoute)

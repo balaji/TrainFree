@@ -6,6 +6,9 @@ import dev.balaji.moonrose.trainfree.model.Program
 import dev.balaji.moonrose.trainfree.model.Routine
 import dev.balaji.moonrose.trainfree.model.SampleProgram
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 
 object ProgramRepository {
@@ -14,6 +17,21 @@ object ProgramRepository {
 
     val routines: Flow<List<Routine>> =
         AppDb.db.routineDao().observeAll().map { entities -> entities.map { it.toDomain() } }
+
+    private val _routineStructureRevision = MutableStateFlow(0L)
+
+    /**
+     * Bumped whenever a routine's exercises/sets are rewritten outside its own
+     * detail screen (e.g. "update routine" from the workout-complete pop-up).
+     * A visible routine screen collects it and calls
+     * [RoutineFormState.refreshIfStale]; being a StateFlow, a screen that
+     * (re)appears after the bump still sees it.
+     */
+    val routineStructureRevision: StateFlow<Long> = _routineStructureRevision.asStateFlow()
+
+    internal fun notifyRoutineStructureChanged() {
+        _routineStructureRevision.value += 1
+    }
 
     suspend fun createProgram(name: String) {
         val validName = requireValidProgramName(name)
