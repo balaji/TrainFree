@@ -153,35 +153,61 @@ class RoutineFormState(private val routineId: Long, initialName: String) {
     val uiState: StateFlow<RoutineDetailUiState> = _uiState.asStateFlow()
     private var nextId = 0L
     private var currentWeightUnit: WeightUnit = WeightUnit.METRIC
+    private val scope = CoroutineScope(Dispatchers.Main)
+
+    // Revision of ProgramRepository.routineStructureRevision the loaded
+    // work sets reflect, and whether the user has changed anything since —
+    // a refresh never discards their in-progress edits.
+    private var loadedRevision = ProgramRepository.routineStructureRevision.value
+    private var userEdited = false
 
     init {
-        CoroutineScope(Dispatchers.Main).launch {
+        scope.launch {
             currentWeightUnit = UserSettingsRepository.settings.first().weightUnit
-            val workSets = AppDb.db.workSetDao().getForRoutine(routineId)
-            val draftWorkSets = workSets.mapNotNull { ws ->
-                val exercise = ExerciseRepository.findById(ws.exerciseId) ?: return@mapNotNull null
-                val details = AppDb.db.workSetDetailDao().getForWorkSet(ws.id)
-                DraftWorkSet(
-                    id = nextId++,
-                    exercise = exercise,
-                    sets = if (details.isEmpty()) {
-                        listOf(DraftSet(recordedUnit = currentWeightUnit))
-                    } else {
-                        details.map { d ->
-                            DraftSet(
-                                reps = d.targetReps?.toString() ?: "",
-                                duration = formatDurationText(d.targetDuration),
-                                setType = d.setType,
-                                rawWeight = d.targetWeight,
-                                rawDistance = d.targetDistance,
-                                recordedUnit = d.weightUnit,
-                            ).formattedFor(currentWeightUnit)
-                        }
-                    },
-                )
-            }
-            _uiState.value = _uiState.value.copy(loading = false, workSets = draftWorkSets)
+            loadWorkSets()
         }
+    }
+
+    /**
+     * Reloads the routine's exercises and sets if they were rewritten
+     * elsewhere since this state loaded them, unless the user has unsaved
+     * edits here. Call while the routine screen is visible.
+     */
+    fun refreshIfStale() {
+        if (ProgramRepository.routineStructureRevision.value == loadedRevision) return
+        val current = _uiState.value
+        if (userEdited || current.loading || current.saving) return
+        scope.launch { loadWorkSets() }
+    }
+
+    private suspend fun loadWorkSets() {
+        loadedRevision = ProgramRepository.routineStructureRevision.value
+        val workSets = AppDb.db.workSetDao().getForRoutine(routineId)
+        val draftWorkSets = workSets.mapNotNull { ws ->
+            val exercise = ExerciseRepository.findById(ws.exerciseId) ?: return@mapNotNull null
+            val details = AppDb.db.workSetDetailDao().getForWorkSet(ws.id)
+            DraftWorkSet(
+                id = nextId++,
+                exercise = exercise,
+                sets = if (details.isEmpty()) {
+                    listOf(DraftSet(recordedUnit = currentWeightUnit))
+                } else {
+                    details.map { d ->
+                        DraftSet(
+                            reps = d.targetReps?.toString() ?: "",
+                            duration = formatDurationText(d.targetDuration),
+                            setType = d.setType,
+                            rawWeight = d.targetWeight,
+                            rawDistance = d.targetDistance,
+                            recordedUnit = d.weightUnit,
+                        ).formattedFor(currentWeightUnit)
+                    }
+                },
+            )
+        }
+        // A refresh that lands after the user started editing keeps their edits.
+        if (userEdited && !_uiState.value.loading) return
+        _uiState.value = _uiState.value.copy(loading = false, workSets = draftWorkSets)
     }
 
     /** Updates the display unit for all unedited sets without losing precision. */
@@ -198,10 +224,12 @@ class RoutineFormState(private val routineId: Long, initialName: String) {
     }
 
     fun updateName(value: String) {
+        userEdited = true
         _uiState.value = _uiState.value.copy(name = filterProgramName(value))
     }
 
     fun addExercise(exercise: Exercise) {
+        userEdited = true
         val current = _uiState.value
         _uiState.value = current.copy(
             workSets = current.workSets + DraftWorkSet(
@@ -285,10 +313,12 @@ class RoutineFormState(private val routineId: Long, initialName: String) {
     }
 
     fun setSetType(workSetIndex: Int, setIndex: Int, setType: SetType) {
+        userEdited = true
         _uiState.value = _uiState.value.setSetTypeAt(workSetIndex, setIndex, setType, currentWeightUnit)
     }
 
     fun moveExercise(from: Int, to: Int) {
+        userEdited = true
         val current = _uiState.value
         val list = current.workSets.toMutableList()
         val item = list.removeAt(from)
@@ -297,6 +327,7 @@ class RoutineFormState(private val routineId: Long, initialName: String) {
     }
 
     fun removeExercise(workSetIndex: Int) {
+        userEdited = true
         val current = _uiState.value
         _uiState.value = current.copy(
             workSets = current.workSets.filterIndexed { i, _ -> i != workSetIndex },
@@ -304,6 +335,7 @@ class RoutineFormState(private val routineId: Long, initialName: String) {
     }
 
     fun removeSet(workSetIndex: Int, setIndex: Int) {
+        userEdited = true
         _uiState.value = _uiState.value.removeSetAt(workSetIndex, setIndex)
     }
 
@@ -350,6 +382,7 @@ class RoutineFormState(private val routineId: Long, initialName: String) {
     }
 
     private fun updateWorkSet(index: Int, transform: (DraftWorkSet) -> DraftWorkSet) {
+        userEdited = true
         val current = _uiState.value
         _uiState.value = current.copy(
             workSets = current.workSets.mapIndexed { i, ws -> if (i == index) transform(ws) else ws },

@@ -109,6 +109,14 @@ struct RoutineDetailView: View {
                 uiState = state
             }
         }
+        // Picks up "update routine" from the workout-complete pop-up. Restarts
+        // when this view reappears, and the StateFlow replays its current
+        // value, so a bump made while it was covered is still caught.
+        .task(id: formVersion) {
+            for await _ in ProgramRepository.shared.routineStructureRevision {
+                formState.refreshIfStale()
+            }
+        }
         .task {
             for await settings in UserSettingsRepository.shared.settings {
                 weightUnit = settings.weightUnit

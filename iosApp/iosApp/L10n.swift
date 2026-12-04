@@ -72,6 +72,7 @@ enum L10n {
         String(localized: "workout_complete_1rm_gain", defaultValue: "+\(gain) \(unit)")
     }
     static let workoutComplete1RmFirst = String(localized: "workout_complete_1rm_first", defaultValue: "First PR")
+    static let workoutCompleteUpdateRoutine = String(localized: "workout_complete_update_routine", defaultValue: "Update Routine with Changes")
 
     // MARK: - Workout session / routine editor
     static let addExercise = String(localized: "add_exercise_cd", defaultValue: "Add Exercise")

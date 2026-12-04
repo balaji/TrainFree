@@ -14900,6 +14900,13 @@
         }
       }
     },
+    "workout_complete_update_routine": {
+      "extractionState": "manual",
+      "localizations": {
+        "sv": { "stringUnit": { "state": "translated", "value": "Uppdatera rutinen med ändringarna" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Update Routine with Changes" } }
+      }
+    },
     "workout_complete_1rm_first": {
       "extractionState": "manual",
       "localizations": {

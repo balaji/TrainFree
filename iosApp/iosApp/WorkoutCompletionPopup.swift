@@ -5,6 +5,7 @@ import SharedUI
 struct WorkoutCompletionPopupModifier: ViewModifier {
     let celebration: WorkoutCompletionCelebration?
     let onDismiss: () -> Void
+    let onUpdateRoutine: () -> Void
 
     func body(content: Content) -> some View {
         content.overlay {
@@ -15,7 +16,11 @@ struct WorkoutCompletionPopupModifier: ViewModifier {
                         .transition(.opacity)
                         .onTapGesture(perform: onDismiss)
 
-                    WorkoutCompletionCard(celebration: celebration, onDismiss: onDismiss)
+                    WorkoutCompletionCard(
+                        celebration: celebration,
+                        onDismiss: onDismiss,
+                        onUpdateRoutine: onUpdateRoutine
+                    )
                         .transition(.scale(scale: 0.9).combined(with: .opacity))
                 }
             }
@@ -27,6 +32,7 @@ struct WorkoutCompletionPopupModifier: ViewModifier {
 private struct WorkoutCompletionCard: View {
     let celebration: WorkoutCompletionCelebration
     let onDismiss: () -> Void
+    let onUpdateRoutine: () -> Void
 
     @State private var popped = false
 
@@ -88,6 +94,17 @@ private struct WorkoutCompletionCard: View {
             .controlSize(.large)
             .buttonBorderShape(.capsule)
             .padding(.top, 4)
+
+            if celebration.canUpdateRoutine {
+                Button(action: onUpdateRoutine) {
+                    Text(L10n.workoutCompleteUpdateRoutine)
+                        .fontWeight(.semibold)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .buttonBorderShape(.capsule)
+            }
         }
         .padding(24)
         .frame(maxWidth: 320)
@@ -197,8 +214,17 @@ private struct OneRepMaxHighlightCard: View {
 extension View {
     func workoutCompletionPopup(
         celebration: WorkoutCompletionCelebration?,
-        onDismiss: @escaping () -> Void
+        onDismiss: @escaping () -> Void,
+        onUpdateRoutine: @escaping () -> Void = {
+            WorkoutSessionRepository.shared.updateRoutineFromCompletedWorkout()
+        }
     ) -> some View {
-        modifier(WorkoutCompletionPopupModifier(celebration: celebration, onDismiss: onDismiss))
+        modifier(
+            WorkoutCompletionPopupModifier(
+                celebration: celebration,
+                onDismiss: onDismiss,
+                onUpdateRoutine: onUpdateRoutine
+            )
+        )
     }
 }
