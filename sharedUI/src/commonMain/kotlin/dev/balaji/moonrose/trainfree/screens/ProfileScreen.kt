@@ -93,6 +93,7 @@ import dev.balaji.moonrose.trainfree.model.REST_TIMER_STEP_SECONDS
 import dev.balaji.moonrose.trainfree.model.RestTimerSound
 import dev.balaji.moonrose.trainfree.model.WeightUnit
 import dev.balaji.moonrose.trainfree.model.clampRestTimerSeconds
+import dev.balaji.moonrose.trainfree.LocalAppVersion
 import dev.balaji.moonrose.trainfree.LocalShowDeveloperTools
 import dev.balaji.moonrose.trainfree.navigation.LocalBottomFabPadding
 import dev.balaji.moonrose.trainfree.navigation.LocalUseNativeNavigation
@@ -204,6 +205,17 @@ private fun ProfileDetails(profile: Profile, onEdit: () -> Unit) {
             DeveloperSection()
         }
         FeedbackSection()
+        val appVersion = LocalAppVersion.current
+        if (appVersion.isNotEmpty()) {
+            Text(
+                text = appVersion,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .padding(top = 8.dp),
+            )
+        }
     }
 }
 

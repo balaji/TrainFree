@@ -30,6 +30,15 @@ struct ProfileView: View {
     private static let feedbackEmail = "hello@balaji.dev"
     private static let feedbackMailtoURL = URL(string: "mailto:hello@balaji.dev?subject=Train%20Free%20Feedback")!
 
+    private static var appVersionText: String? {
+        guard let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
+              !version.isEmpty else { return nil }
+        if let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String, !build.isEmpty {
+            return "v\(version) (\(build))"
+        }
+        return "v\(version)"
+    }
+
     var body: some View {
         Group {
             if let profile {
@@ -274,6 +283,15 @@ struct ProfileView: View {
                                 } label: {
                                     Label(L10n.sendFeedback, systemImage: "envelope")
                                         .foregroundStyle(Color.accentColor)
+                                }
+                            }
+                        } footer: {
+                            if let versionText = Self.appVersionText {
+                                HStack {
+                                    Spacer()
+                                    Text(versionText)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
                                 }
                             }
                         }

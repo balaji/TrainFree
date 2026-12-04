@@ -46,7 +46,10 @@ class MainActivity : ComponentActivity() {
         maybeSeedTestData()
 
         setContent {
-            App(showDeveloperTools = BuildConfig.ENABLE_TEST_DATA)
+            App(
+                showDeveloperTools = BuildConfig.ENABLE_TEST_DATA,
+                appVersion = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            )
         }
         requestInitialNotificationPermissionIfNeeded()
     }

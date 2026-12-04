@@ -108,14 +108,26 @@ private data class TabSpec(val route: TopLevelRoute, val icon: ImageVector)
 val LocalShowDeveloperTools = staticCompositionLocalOf { false }
 
 /**
+ * Human-readable app version string (e.g. `v1.1.1 (4)`), supplied by the host
+ * app on Android and displayed in the bottom-right corner of Profile/Settings.
+ */
+val LocalAppVersion = staticCompositionLocalOf { "" }
+
+/**
  * Full app for platforms where Compose owns navigation (Android).
  * iOS does not call this — its SwiftUI shell hosts screens individually.
  */
 @Composable
 @Preview
-fun App(showDeveloperTools: Boolean = false) {
+fun App(
+    showDeveloperTools: Boolean = false,
+    appVersion: String = "",
+) {
     val settings by UserSettingsRepository.settings.collectAsState(initial = UserSettings())
-    CompositionLocalProvider(LocalShowDeveloperTools provides showDeveloperTools) {
+    CompositionLocalProvider(
+        LocalShowDeveloperTools provides showDeveloperTools,
+        LocalAppVersion provides appVersion,
+    ) {
         PlatformTheme(
             appearance = settings.appearance,
             appFont = settings.appFont,
