@@ -1,0 +1,536 @@
+<resources>
+    <!-- App -->
+    <string name="app_name">Train Free</string>
+    <string name="app_tagline">Regista os teus treinos, tudo no teu dispositivo.</string>
+
+    <!-- Common actions -->
+    <string name="back">Voltar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="delete">Eliminar</string>
+    <string name="save">Guardar</string>
+    <string name="edit">Editar</string>
+    <string name="add">Adicionar</string>
+    <string name="ok">OK</string>
+    <string name="yes">Sim</string>
+    <string name="no">Não</string>
+    <string name="create">Criar</string>
+    <string name="loading">A carregar…</string>
+    <string name="collapse">Recolher</string>
+    <string name="expand">Expandir</string>
+    <string name="name">Nome</string>
+    <string name="something_went_wrong">Algo correu mal</string>
+    <string name="could_not_save">Não foi possível guardar a alteração</string>
+
+    <!-- Tabs -->
+    <string name="tab_exercises">Exercícios</string>
+    <string name="tab_workouts">Treinos</string>
+    <string name="tab_journal">Diário</string>
+    <string name="tab_progress">Progresso</string>
+
+    <!-- Active session / workout dialogs -->
+    <string name="discard_workout_title">Descartar treino?</string>
+    <string name="discard_workout_message">Este treino e todas as séries registadas serão eliminados.</string>
+    <string name="discard">Descartar</string>
+    <string name="nothing_to_save_title">Nada para guardar</string>
+    <string name="nothing_to_save_message">Não há séries concluídas para guardar. Descartar?</string>
+    <string name="discard_workout">Descartar treino</string>
+    <string name="workout_in_progress_title">Há um treino em curso</string>
+    <string name="finish_workout">Terminar treino</string>
+    <string name="rest_timer_countdown">Descanso · %1$s</string>
+    <string name="rest_timer_indicator">Temporizador de descanso: %1$s</string>
+    <string name="rest_over_title">O descanso acabou</string>
+    <string name="rest_over_message">Hora da tua próxima série.</string>
+    <string name="rest_timer_channel_name">Temporizador de descanso</string>
+    <string name="workout_complete_title">Treino concluído!</string>
+    <plurals name="workout_complete_new_1rm_header">
+        <item quantity="one">Novo recorde pessoal</item>
+        <item quantity="many">Novos recordes pessoais</item>
+        <item quantity="other">Novos recordes pessoais</item>
+    </plurals>
+    <string name="workout_complete_1rm_gain">+%1$s %2$s</string>
+    <string name="workout_complete_1rm_first">Primeiro RP</string>
+
+    <!-- Workout session / routine editor -->
+    <string name="add_exercise_caps">ADICIONAR EXERCÍCIO</string>
+    <string name="add_set_caps">ADICIONAR SÉRIE</string>
+    <string name="reorder_exercises">Reordenar exercícios</string>
+    <string name="column_set">SÉRIE</string>
+    <string name="column_previous">ANTERIOR</string>
+    <string name="column_kg">KG</string>
+    <string name="column_lb">LB</string>
+    <string name="column_reps">REPS</string>
+    <string name="column_time">TEMPO</string>
+    <string name="column_km">KM</string>
+    <string name="column_mi">MI</string>
+    <string name="duration_placeholder">h:mm</string>
+    <string name="warmup_marker">A</string>
+    <string name="dropset_marker">D</string>
+    <string name="set_type">Tipo de série</string>
+    <string name="set_type_normal">Normal</string>
+    <string name="plate_bar">Barra</string>
+    <string name="plate_bar_weight">Peso da barra</string>
+    <string name="plate_use_numeric">123</string>
+    <string name="plate_use_plates">Discos</string>
+    <string name="plate_done">Concluído</string>
+    <string name="plate_per_side">por lado</string>
+    <string name="delete_exercise">Eliminar exercício</string>
+    <string name="exercise_options">Opções do exercício</string>
+    <string name="remove_set">Remover série</string>
+    <string name="start_workout">Iniciar treino</string>
+    <string name="routine_no_exercises">Ainda sem exercícios. Toca em Editar para adicionar exercícios.</string>
+    <string name="sets_by_exercise">%1$d x %2$s</string>
+
+    <!-- Programs -->
+    <string name="programs_title">Programas</string>
+    <string name="empty_workout_title">Treino vazio</string>
+    <string name="empty_workout">Treino vazio</string>
+    <string name="choose_program">Escolher programa</string>
+    <string name="new_program_cd">Novo programa</string>
+    <string name="new_program">Novo programa</string>
+    <string name="rename_program">Mudar o nome do programa</string>
+    <string name="delete_program_title">Eliminar programa?</string>
+    <string name="delete_program_message">"%1$s" e todas as suas rotinas serão eliminados.</string>
+    <string name="new_routine">Nova rotina</string>
+    <string name="rename_routine">Mudar o nome da rotina</string>
+    <string name="delete_routine_title">Eliminar rotina?</string>
+    <string name="delete_routine_message">"%1$s" será eliminada.</string>
+    <string name="add_sample_title">Adicionar aos teus programas?</string>
+    <string name="add_sample_message">"%1$s" será copiado para os teus programas, onde o podes editar.</string>
+    <string name="start_empty_workout">Iniciar treino vazio</string>
+    <string name="my_programs">Os meus programas</string>
+    <string name="no_programs_yet">Ainda sem programas. Toca em + para criar um.</string>
+    <string name="no_routines_yet">Ainda sem rotinas. Toca em + para adicionar uma.</string>
+    <string name="sample_programs">Programas de exemplo</string>
+    <string name="edit_program">Editar programa</string>
+    <string name="delete_program">Eliminar programa</string>
+    <string name="edit_routine">Editar rotina</string>
+    <string name="delete_routine">Eliminar rotina</string>
+    <string name="open_routine">Abrir rotina</string>
+    <string name="add_routine">Adicionar rotina</string>
+    <string name="sample_days_summary">%1$d dias por semana · %2$s</string>
+    <string name="copy_to_my_programs">Copiar para os meus programas</string>
+    <plurals name="exercise_count">
+        <item quantity="one">%1$d exercício</item>
+        <item quantity="many">%1$d exercícios</item>
+        <item quantity="other">%1$d exercícios</item>
+    </plurals>
+
+    <!-- Exercises -->
+    <string name="add_exercise_cd">Adicionar exercício</string>
+    <string name="add_new">Adicionar novo</string>
+    <string name="search_exercises">Pesquisar exercícios</string>
+    <string name="clear_search">Limpar pesquisa</string>
+    <string name="body_part">Parte do corpo</string>
+    <string name="equipment">Equipamento</string>
+    <string name="no_exercises_match">Nenhum exercício corresponde aos teus filtros.</string>
+    <string name="my_exercises">Os meus exercícios</string>
+    <string name="all_exercises">Todos os exercícios</string>
+    <string name="delete_exercise_title">Eliminar exercício?</string>
+    <string name="delete_exercise_message">"%1$s" será eliminado permanentemente.</string>
+    <string name="exercise_in_use">"%1$s" é usado numa rotina ou no histórico de treinos e não pode ser eliminado.</string>
+
+    <!-- Exercise detail -->
+    <string name="new_exercise">Novo exercício</string>
+    <string name="search_in_google">Pesquisar no Google</string>
+    <string name="describe_exercise_query">Descreve o exercício %1$s</string>
+    <string name="exercise_type">Tipo</string>
+    <string name="name_required">O nome é obrigatório</string>
+    <string name="duplicate_exercise_name">Já existe um exercício com este nome</string>
+
+    <!-- Exercise detail — Recent history chart -->
+    <string name="exercise_history_section">Histórico recente</string>
+    <string name="exercise_history_no_data">Regista algumas séries para veres aqui o histórico.</string>
+    <string name="exercise_history_need_two_weeks">São necessárias pelo menos 2 semanas de dados.</string>
+    <string name="exercise_history_metric_1rm">1RM est.</string>
+    <string name="exercise_history_metric_volume">Volume</string>
+    <string name="exercise_history_metric_duration">Duração</string>
+    <string name="exercise_history_metric_distance">Distância</string>
+    <string name="exercise_history_zoom_in">Ampliar para as últimas semanas</string>
+    <string name="exercise_history_zoom_out">Reduzir para todo o histórico</string>
+    <string name="exercise_history_pr_badge">RP de sempre · %1$s %2$s</string>
+    <string name="exercise_history_pr_label">RP</string>
+
+    <!-- Exercise list — completed set count badge -->
+    <plurals name="exercise_set_count">
+        <item quantity="one">%1$d série</item>
+        <item quantity="many">%1$d séries</item>
+        <item quantity="other">%1$d séries</item>
+    </plurals>
+
+    <!-- Profile -->
+    <string name="profile">Perfil</string>
+    <string name="age">Idade</string>
+    <string name="gender">Género</string>
+    <string name="weight">Peso</string>
+    <string name="height">Altura</string>
+    <string name="weight_kg_value">%1$s kg</string>
+    <string name="height_cm_value">%1$s cm</string>
+    <string name="weight_lb_value">%1$s lb</string>
+    <string name="height_ft_in_value">%1$s ft %2$s in</string>
+    <string name="weight_kg_label">Peso (kg)</string>
+    <string name="height_cm_label">Altura (cm)</string>
+    <string name="gender_male">Masculino</string>
+    <string name="gender_female">Feminino</string>
+    <string name="gender_other">Outro</string>
+    <string name="create_a_profile">Criar um perfil</string>
+    <string name="create_profile">Criar perfil</string>
+
+    <!-- Settings -->
+    <string name="settings">Definições</string>
+    <string name="send_notifications">Enviar notificações</string>
+    <string name="notifications_denied_title">As notificações estão desativadas</string>
+    <string name="notifications_denied_message">O Train Free não tem permissão para enviar notificações. Permite as notificações do Train Free nas definições do sistema para ativar esta opção.</string>
+    <string name="open_settings">Abrir definições</string>
+    <string name="enable_background_timer_alerts">Ativar alertas do temporizador em segundo plano</string>
+    <string name="exact_alarm_prompt_title">Alertas do temporizador em segundo plano</string>
+    <string name="not_now">Agora não</string>
+    <string name="exact_alarm_hint_message">Permite Alarmes e lembretes nas definições do sistema para receberes alertas exatos do temporizador de descanso em segundo plano.</string>
+    <string name="health_sync_section">Health Connect</string>
+    <string name="health_sync_workouts">Sincronizar treinos concluídos</string>
+    <string name="health_sync_weight">Sincronizar peso corporal (nos dois sentidos)</string>
+    <string name="health_sync_weight_now">Sincronizar peso agora</string>
+    <string name="health_sync_weight_syncing">A sincronizar…</string>
+    <string name="health_sync_weight_imported">%1$d registos de peso importados</string>
+    <string name="health_sync_weight_up_to_date">O peso corporal está atualizado</string>
+    <string name="health_sync_denied_title">É necessário acesso ao Health</string>
+    <string name="health_sync_denied_message">Permite que o Train Free aceda aos dados do Health nas definições do sistema para ativar a sincronização.</string>
+    <string name="health_sync_not_installed_message">Instala ou atualiza o Health Connect a partir da Google Play para ativar a sincronização.</string>
+    <string name="health_rationale_title">Como o Train Free usa o Health Connect</string>
+    <string name="health_rationale_body">O Train Free grava no Health Connect as sessões de força concluídas em direto e sincroniza os registos de peso corporal nos dois sentidos, para que as medições da balança inteligente apareçam automaticamente. Nenhum dado sai do teu dispositivo.</string>
+    <string name="week_starts_on">A semana começa em</string>
+    <string name="appearance">Aparência</string>
+    <string name="weight_units">Unidades de peso</string>
+    <string name="weekday_sun_short">Dom</string>
+    <string name="weekday_mon_short">Seg</string>
+    <string name="weekday_tue_short">Ter</string>
+    <string name="weekday_wed_short">Qua</string>
+    <string name="weekday_thu_short">Qui</string>
+    <string name="weekday_fri_short">Sex</string>
+    <string name="weekday_sat_short">Sáb</string>
+    <string name="appearance_light">Claro</string>
+    <string name="appearance_dark">Escuro</string>
+    <string name="appearance_system">Sistema</string>
+    <string name="units_metric">Métrico</string>
+    <string name="units_imperial">Imperial</string>
+    <string name="rest_timer_duration">Temporizador de descanso</string>
+    <string name="rest_timer_sound">Som do temporizador de descanso</string>
+    <string name="rest_sound_none">Nenhum</string>
+    <string name="rest_sound_default">Predefinido</string>
+    <string name="rest_sound_proxima">Proxima</string>
+    <string name="rest_sound_mira">Mira</string>
+    <string name="rest_sound_antares">Antares</string>
+    <string name="rest_sound_altair">Altair</string>
+    <string name="rest_sound_deneb">Deneb</string>
+    <string name="font_options">Tipo de letra</string>
+    <string name="font_system_ui">IU do sistema</string>
+    <string name="font_google_sans">Google Sans</string>
+    <string name="font_inter">Inter</string>
+    <string name="font_size">Tamanho da letra</string>
+    <string name="font_size_default">Predefinido</string>
+    <string name="font_size_larger">Maior</string>
+    <string name="font_size_largest">Máximo</string>
+    <string name="send_feedback">Enviar comentários</string>
+
+    <!-- Developer tools -->
+    <string name="developer">Programador</string>
+    <string name="test_data">Dados de teste</string>
+    <string name="generate">Gerar</string>
+    <string name="generating">A gerar…</string>
+    <string name="deleting">A eliminar…</string>
+    <string name="generate_test_data_title">Gerar dados de teste</string>
+    <string name="generate_test_data_message">Preenche o calendário com cerca de três treinos por semana e pesagens regulares, até hoje.</string>
+    <string name="days_of_history">Dias de histórico</string>
+    <string name="delete_test_data_title">Eliminar dados de teste</string>
+    <string name="delete_test_data_message">Remove todos os %1$d treinos gerados e as respetivas pesagens. Os dados que registaste tu não são afetados.</string>
+
+    <!-- Progress -->
+    <string name="no_progress_yet">Ainda sem progresso</string>
+    <string name="progress_empty_hint">As perspetivas aparecem depois do teu primeiro treino concluído ou peso registado.</string>
+    <string name="log_body_weight">Registar peso corporal</string>
+    <string name="body_weight">Peso corporal</string>
+    <string name="not_logged_yet">Ainda sem registo</string>
+    <string name="log_weight">Registar peso</string>
+    <string name="trend_up">A subir</string>
+    <string name="trend_down">A descer</string>
+    <string name="trend_flat">Estável</string>
+
+    <!-- Calendar / journal -->
+    <string name="show_calendar">Mostrar calendário</string>
+    <string name="show_workout_history">Mostrar lista do diário</string>
+    <string name="week_number_abbrev">Sem</string>
+    <string name="no_completed_workouts">Sem treinos concluídos</string>
+    <string name="no_journal_or_workouts">Ainda sem treinos nem entradas no diário</string>
+    <string name="log_completed_workout">Registar treino concluído</string>
+    <string name="edit_existing_workout">Editar treino existente</string>
+    <string name="write_journal">Escrever no diário</string>
+    <string name="journal_entry_badge">Diário</string>
+
+    <!-- Day detail & journal -->
+    <string name="no_workouts_this_day">Sem treinos concluídos neste dia</string>
+    <string name="workout">Treino</string>
+    <string name="journal">Diário</string>
+    <string name="edit_journal">Editar diário</string>
+    <string name="log_workout_title">Registar treino</string>
+    <string name="edit_workout_title">Editar treino</string>
+    <string name="copy_from_routine">Copiar de uma rotina</string>
+    <string name="delete_workout">Eliminar treino</string>
+    <string name="delete_workout_title">Eliminar treino?</string>
+    <string name="delete_workout_message">Este treino e todas as séries registadas serão eliminados.</string>
+    <string name="discard_changes_title">Descartar alterações?</string>
+    <string name="discard_changes_message">Tens alterações por guardar. Sair sem guardar?</string>
+    <string name="keep_editing">Continuar a editar</string>
+    <string name="journal_editor_placeholder">Escreve sobre o teu treino, energia, estado de espírito ou qualquer coisa que tenhas em mente…</string>
+    <string name="journal_tab_edit">Editar</string>
+    <string name="journal_tab_preview">Pré-visualizar</string>
+    <string name="journal_preview_empty">Nada para pré-visualizar</string>
+    <string name="journal_word_count">%1$d / %2$d palavras</string>
+    <string name="journal_format_bold">Negrito</string>
+    <string name="journal_format_italic">Itálico</string>
+    <string name="journal_format_heading">Título</string>
+    <string name="journal_format_list">Lista com marcadores</string>
+    <string name="delete_journal_title">Eliminar entrada do diário?</string>
+    <string name="delete_journal_message">A entrada do diário deste dia será eliminada.</string>
+    <string name="warm_up">Aquecimento</string>
+    <string name="drop_set">Drop set</string>
+    <string name="set_number">Série %1$d</string>
+    <string name="reps_value">%1$s reps</string>
+    <string name="duration_value">%1$s h</string>
+    <string name="distance_km_value">%1$s km</string>
+    <string name="distance_mi_value">%1$s mi</string>
+
+    <!-- Weight units -->
+    <string name="unit_kg">kg</string>
+    <string name="unit_lb">lb</string>
+    <string name="unit_cm">cm</string>
+    <string name="unit_ft">ft</string>
+    <string name="unit_in">in</string>
+    <string name="unit_km">km</string>
+    <string name="unit_mi">mi</string>
+    <string name="unit_s">s</string>
+
+    <!-- Months (short) -->
+    <string name="month_jan_short">Jan</string>
+    <string name="month_feb_short">Fev</string>
+    <string name="month_mar_short">Mar</string>
+    <string name="month_apr_short">Abr</string>
+    <string name="month_may_short">Mai</string>
+    <string name="month_jun_short">Jun</string>
+    <string name="month_jul_short">Jul</string>
+    <string name="month_aug_short">Ago</string>
+    <string name="month_sep_short">Set</string>
+    <string name="month_oct_short">Out</string>
+    <string name="month_nov_short">Nov</string>
+    <string name="month_dec_short">Dez</string>
+    <!-- e.g. "Nov'26": month abbreviation, 2-digit year -->
+    <string name="month_year_short">%1$s'%2$s</string>
+    <!-- e.g. "Jul 7, 2026": month abbreviation, day, year -->
+    <string name="day_title">%2$s %1$s, %3$s</string>
+
+    <!-- Insight cards (args are pre-formatted numbers from sharedLogic) -->
+    <string name="insight_title_volume">Volume semanal</string>
+    <string name="insight_title_frequency">Consistência</string>
+    <string name="insight_title_body_parts">Foco por parte do corpo</string>
+    <string name="insight_title_1rm">Comparar 1RM est.</string>
+    <string name="insight_body_part_share">%1$s séries · %2$s%</string>
+    <string name="insight_volume_this_week">%1$s %2$s esta semana</string>
+    <string name="insight_streak_weeks">Sequência de %1$s semanas</string>
+    <string name="insight_no_streak">Sem sequência ativa</string>
+    <string name="insight_plateau_at">Plateau em ~%1$s %2$s</string>
+    <string name="insight_est_1rm">%1$s %2$s</string>
+    <string name="insight_latest_body_weight">%1$s %2$s</string>
+    <string name="insight_pct_vs_prior_week">%1$s% vs semana anterior</string>
+    <string name="insight_pct_vs_n_week_avg">%1$s% vs média de %2$s semanas</string>
+    <string name="insight_pct_vs_4_week_avg">%1$s% vs média de 4 semanas</string>
+    <string name="insight_sets_in_sessions">%1$s séries em %2$s sessões</string>
+    <string name="insight_workouts_30_days">%1$s treinos nos últimos 30 dias</string>
+    <string name="insight_workouts_30_days_longest">%1$s treinos nos últimos 30 dias · maior sequência %2$s semanas</string>
+    <string name="insight_flat_across_weeks">1RM est. estável ao longo de %1$s semanas</string>
+    <string name="insight_slope_per_week">%1$s %2$s/semana ao longo de %3$s semanas</string>
+    <string name="insight_change_30_days">%1$s %2$s em 30 dias</string>
+    <string name="insight_log_regularly">Regista com regularidade para veres a tua tendência</string>
+    <string name="insight_exercises">Exercícios</string>
+    <string name="insight_add_comparison">Adicionar comparação</string>
+    <string name="insight_remove_card">Remover cartão</string>
+    <string name="insight_axis_pct_change">Variação %</string>
+    <string name="insight_series_slope">%1$s %2$s/semana</string>
+    <string name="insight_narration_loading">A analisar os teus dados de treino e a escrever uma nota sobre esta tendência.</string>
+    <string name="insight_narration_refresh">Atualizar perspetiva</string>
+
+    <!-- Profile validation -->
+    <string name="profile_age_range">A idade tem de estar entre %1$s e %2$s</string>
+
+    <!-- Sample programs -->
+    <string name="sample_full_body_3day_name">Corpo inteiro, 3 dias</string>
+    <string name="sample_full_body_3day_summary">Três sessões de corpo inteiro por semana. A forma mais simples de começar.</string>
+    <string name="sample_upper_lower_4day_name">Superior/inferior, 4 dias</string>
+    <string name="sample_upper_lower_4day_summary">Dois dias de parte superior e dois de parte inferior, alternados ao longo da semana.</string>
+    <string name="sample_push_pull_legs_5day_name">Push Pull Legs, 5 dias</string>
+    <string name="sample_push_pull_legs_5day_summary">Uma divisão de push, pull e pernas, seguida de um dia de superior e outro de inferior para terminar a semana.</string>
+    <string name="sample_routine_full_body_a">Corpo inteiro A</string>
+    <string name="sample_routine_full_body_b">Corpo inteiro B</string>
+    <string name="sample_routine_full_body_c">Corpo inteiro C</string>
+    <string name="sample_routine_upper_a">Superior A</string>
+    <string name="sample_routine_lower_a">Inferior A</string>
+    <string name="sample_routine_upper_b">Superior B</string>
+    <string name="sample_routine_lower_b">Inferior B</string>
+    <string name="sample_routine_push">Push</string>
+    <string name="sample_routine_pull">Pull</string>
+    <string name="sample_routine_legs">Pernas</string>
+    <string name="sample_routine_upper">Superior</string>
+    <string name="sample_routine_lower">Inferior</string>
+
+    <!-- Exercise catalog keys (lowercase DB values → display labels) -->
+    <string name="body_part_back">Costas</string>
+    <string name="body_part_biceps">Bíceps</string>
+    <string name="body_part_calves">Gémeos</string>
+    <string name="body_part_chest">Peito</string>
+    <string name="body_part_core">Core</string>
+    <string name="body_part_forearms">Antebraços</string>
+    <string name="body_part_full_body">Corpo inteiro</string>
+    <string name="body_part_glutes">Glúteos</string>
+    <string name="body_part_hamstrings">Isquiotibiais</string>
+    <string name="body_part_shoulders">Ombros</string>
+    <string name="body_part_thighs">Coxas</string>
+    <string name="body_part_triceps">Tríceps</string>
+    <!-- Folded tail of the body-part pie chart, not a catalog value -->
+    <string name="body_part_other">Outro</string>
+    <string name="equipment_machine">Máquina</string>
+    <string name="equipment_body_weight">Peso corporal</string>
+    <string name="equipment_cable">Cabo</string>
+    <string name="equipment_barbell">Barra</string>
+    <string name="equipment_smith_machine">Máquina Smith</string>
+    <string name="equipment_dumbbell">Haltere</string>
+    <string name="equipment_kettlebell">Kettlebell</string>
+    <string name="equipment_other">Outro</string>
+    <string name="equipment_band">Banda elástica</string>
+    <string name="exercise_type_strength">Força</string>
+    <string name="exercise_type_duration">Duração</string>
+    <string name="exercise_type_distance">Distância</string>
+    <string name="exercise_type_reps_duration">Repetições e duração</string>
+    <string name="exercise_type_distance_duration">Distância e duração</string>
+    <string name="exercise_type_reps_distance">Repetições e distância</string>
+    <string name="one_rm_calculator">Calculadora de 1 repetição máxima</string>
+    <string name="reps">Reps</string>
+    <string name="calculate">Calcular</string>
+    <string name="close">Fechar</string>
+    <string name="find_out_more">Saber mais</string>
+    <string name="one_rm_selected_formula_hint">Toca numa fórmula para a tornares a predefinida em todas as perspetivas.</string>
+    <string name="one_rm_high_reps_hint">Acima de 15 repetições, estas estimativas tornam-se muito menos precisas — conseguires fazer tantas repetições é um bom sinal de que podes tentar um peso mais pesado.</string>
+    <string name="one_rm_search_query">fórmula de uma repetição máxima %1$s</string>
+    <string name="one_rm_formula_epley">Epley</string>
+    <string name="one_rm_formula_brzycki">Brzycki</string>
+    <string name="one_rm_formula_lombardi">Lombardi</string>
+    <string name="one_rm_formula_oconner">O'Conner</string>
+    <string name="one_rm_info_epley">A fórmula de Epley, publicada pelo treinador de força Boyd Epley em 1985, é o estimador de uma repetição máxima mais usado em aplicações de treino, folhas de cálculo e no folclore dos ginásios. É um modelo linear simples: cada repetição que fazes além da primeira acrescenta um trigésimo do peso da barra à estimativa. Essa linearidade torna-o fácil de interpretar — se duplicares as repetições extra, duplicas o crédito acrescentado — e comporta-se de forma previsível em todo o intervalo de repetições. A Epley e a Brzycki, as duas fórmulas mais populares, coincidem exatamente às 10 repetições; abaixo de 10, a Epley é ligeiramente mais conservadora do que a Brzycki, e acima de 10 torna-se a mais generosa das duas. Como todos os estimadores, é mais fiável quando a série é feita perto da falha com repetições moderadas, aproximadamente entre 2 e 10, onde a relação entre repetições e carga é quase linear para a maioria dos praticantes. Como não colapsa com muitas repetições nem exagera nas séries de poucas repetições, é uma predefinição sensata quando não tens um motivo forte para preferir outro modelo, e é precisamente por isso que tanto software a inclui. O Train Free usa a Epley como fórmula predefinida.</string>
+    <string name="one_rm_info_brzycki">Matt Brzycki, treinador de força e autor na Universidade de Princeton, publicou esta fórmula em 1993 e, desde então, tornou-se o estimador mais citado em estudos de validação académicos. Ao contrário da reta de Epley, a Brzycki é hiperbólica: a estimativa é o peso multiplicado por 36 a dividir por (37 menos as repetições). Cada repetição adicional conta assim um pouco mais do que a anterior, e a curva acelera à medida que as repetições aumentam. No intervalo de poucas repetições, até cerca de 10, a Brzycki acompanha de perto os máximos medidos e a investigação considera-a, em geral, uma das fórmulas clássicas mais precisas nesse intervalo. Para lá das 10 repetições, o denominador diminui rapidamente e a estimativa cresce de forma agressiva, por isso encara com ceticismo as previsões com muitas repetições — uma série de 20 repetições com um peso leve produzirá um número lisonjeiro que poucos praticantes conseguiriam realmente levantar uma única vez. A Brzycki e a Epley coincidem exatamente às 10 repetições, sendo a Brzycki ligeiramente mais alta abaixo desse ponto. Escolhe-a se costumas testar com séries pesadas de 3 a 8 repetições e queres o estimador com mais pedigree científico nesse intervalo. O Train Free limita o número de repetições a 36 para que a matemática se mantenha finita.</string>
+    <string name="one_rm_info_lombardi">A fórmula de Lombardi tem uma forma matemática completamente diferente das suas irmãs linear e hiperbólica: multiplica o peso pelo número de repetições elevado a 0,1. Uma lei de potência com um expoente tão pequeno produz a curva mais suave de todos os estimadores comuns — a estimativa sobe rapidamente nas primeiras repetições e depois estabiliza drasticamente, pelo que uma série de 10 repetições recebe apenas cerca de 26 por cento acima do peso da barra e uma de 20 pouco mais. Essa contenção é o objetivo. Enquanto a Epley e, sobretudo, a Brzycki inflacionam as séries de muitas repetições em máximos vistosos, a Lombardi mantém-se cética, o que a torna a melhor opção para quem regista séries de estilo resistência de 12, 15 ou 20 repetições e quer um número que possa plausivelmente atingir numa única repetição pesada. A contrapartida é o inverso: para duplas e triplas verdadeiramente pesadas, a Lombardi dá o menor crédito das quatro, pelo que os atletas de força pura que testam com poucas repetições podem achar que ela os subestima. Escolhe a Lombardi se o teu treino se passa nos intervalos de mais repetições e preferes ser surpreendido pela positiva na barra a ficar desiludido.</string>
+    <string name="one_rm_info_oconner">Publicada por O'Conner e colegas em 1989, esta fórmula é a irmã cautelosa da Epley. Usa a mesma ideia linear — cada repetição além da primeira acrescenta uma fração fixa do peso da barra — mas a fração é 1/40 em vez de 1/30 da Epley, pelo que cada repetição ganha 25 por cento menos de crédito. O resultado é uma estimativa deliberadamente conservadora em todo o intervalo de repetições: às 5 repetições, a O'Conner prevê 12,5 por cento acima do peso da barra, enquanto a Epley prevê quase 17 por cento. Essa contenção é valiosa em situações em que sobrestimar um máximo é mais arriscado do que subestimá-lo. Os treinadores que programam percentagens para principiantes preferem-na muitas vezes, porque o máximo estimado de um novato define os seus pesos de trabalho durante semanas, e um número inflacionado fixa cargas das quais não consegue recuperar. Também serve para praticantes mais velhos, contextos de reabilitação e para quem regressa de uma paragem, onde uma margem de segurança importa mais do que a vaidade. Por ser linear, mantém-se estável e previsível com mais repetições, em vez de acelerar como a Brzycki. Escolhe a O'Conner quando queres que os teus números de treino se baseiem no que podes quase de certeza levantar, e não no que poderias levantar num dia perfeito.</string>
+    <string name="tools">Ferramentas</string>
+    <string name="bmi_calculator">Calculadora de IMC</string>
+    <string name="bmi_result">%1$s IMC — %2$s</string>
+    <string name="bmi_category_underweight">Abaixo do peso</string>
+    <string name="bmi_category_normal">Normal</string>
+    <string name="bmi_category_overweight">Excesso de peso</string>
+    <string name="bmi_category_obese">Obesidade</string>
+    <string name="bmi_formula_heading">Fórmula</string>
+    <string name="bmi_classification_heading">Classificação</string>
+    <string name="bmi_selected_formula_hint">Toca numa fórmula ou classificação para a tornares a predefinida onde quer que o IMC seja mostrado.</string>
+    <string name="bmi_formula_standard">Padrão</string>
+    <string name="bmi_formula_trefethen">Novo IMC (Trefethen)</string>
+    <string name="bmi_classification_who">OMS internacional</string>
+    <string name="bmi_classification_asian_pacific">OMS Ásia-Pacífico</string>
+    <string name="bmi_search_query">IMC %1$s</string>
+    <string name="bmi_info_standard">O índice de massa corporal padrão divide o peso em quilogramas pela altura em metros ao quadrado. O estatístico belga Adolphe Quetelet concebeu este rácio na década de 1830, à procura de uma descrição simples do homem médio, e na década de 1970 o fisiologista Ancel Keys confirmou-o como o melhor dos índices simples de altura e peso e deu-lhe o nome moderno. É a fórmula por trás de praticamente todas as tabelas de IMC, orientações médicas e estudos que vais encontrar, por isso, se queres um número diretamente comparável com o que um médico ou um artigo apresenta, é esta a que deves usar. As suas fraquezas estão igualmente bem documentadas. Elevar a altura ao quadrado favorece ligeiramente as pessoas altas e penaliza as baixas, porque os corpos reais não escalam em apenas duas dimensões. Mais importante para quem treina, não distingue músculo de gordura: uma pessoa musculada pode surgir com excesso de peso apesar de ter muito pouca gordura. Trata-o como uma ferramenta de rastreio populacional e não como um veredicto sobre um físico individual. O Train Free usa a Padrão como fórmula predefinida.</string>
+    <string name="bmi_info_trefethen">Nick Trefethen, professor de análise numérica na Universidade de Oxford, propôs esta revisão numa carta à The Economist em 2013. A sua observação foi que o índice padrão relaciona o peso com a altura ao quadrado, como se as pessoas fossem bidimensionais, enquanto uma escala tridimensional verdadeira usaria a altura ao cubo; os corpos reais crescem algures entre as duas, porque as pessoas mais altas não são simplesmente cópias ampliadas das mais baixas. Ele ficou a meio caminho com um expoente de 2,5 e multiplicou por 1,3 para que os adultos de altura média obtenham aproximadamente o mesmo número com qualquer das fórmulas. O efeito é uma correção modesta nos extremos: as pessoas baixas pontuam um pouco mais alto do que o índice padrão indica, e as altas um pouco mais baixo — desfazendo a tendência da fórmula padrão para favorecer os altos e penalizar os baixos. Os valores ficam na mesma escala, pelo que os limites habituais das categorias continuam a aplicar-se. O Novo IMC não foi adotado por nenhuma entidade de saúde e continua a ser um refinamento de matemático e não uma norma clínica, mas é uma escolha razoável se fores notoriamente alto ou baixo e quiseres um número mais justo.</string>
+    <string name="bmi_info_who">A classificação internacional da Organização Mundial da Saúde é a que está por trás da conhecida tabela de IMC: abaixo de 18,5 é abaixo do peso, de 18,5 a pouco menos de 25 é o intervalo normal, de 25 a pouco menos de 30 é excesso de peso e 30 ou mais é obesidade. Os intervalos têm origem em trabalhos atuariais e epidemiológicos que relacionam a massa corporal com a mortalidade, e a OMS formalizou-os para adultos na década de 1990 como pontos de ação simples e fáceis de recordar a partir dos quais os riscos para a saúde começam a aumentar. Como quase todos os estudos, orientações e registos médicos usam estes limites, são a escolha certa quando queres que a tua categoria corresponda ao que um clínico ou a investigação publicada diria. A sua principal ressalva é que o risco não aumenta com o mesmo IMC em todas as populações: os limites foram derivados em grande parte de dados europeus e, para alguns grupos, o risco de doença sobe notoriamente mais cedo — que é precisamente o que a classificação Ásia-Pacífico aborda. As categorias herdam também a cegueira do IMC em relação à composição corporal, pelo que um praticante musculado deve lê-las com flexibilidade. O Train Free usa por predefinição a classificação internacional da OMS.</string>
+    <string name="bmi_info_asian_pacific">Em 2000, o gabinete regional do Pacífico Ocidental da OMS, com a International Obesity Task Force, publicou The Asia-Pacific Perspective: Redefining Obesity, propondo pontos de ação mais baixos para adultos de ascendência asiática: excesso de peso a partir de um IMC de 23 e obesidade a partir de 27,5, em vez dos 25 e 30 internacionais. A evidência por trás disto é que, com o mesmo IMC, muitas populações asiáticas têm uma percentagem mais alta de gordura corporal e enfrentam um risco mais elevado de diabetes tipo 2 e de doença cardiovascular, pelo que esperar pelos limites internacionais significa agir demasiado tarde. Uma consulta de peritos da OMS de 2004 publicada na The Lancet validou 23 e 27,5 como pontos de ação de saúde pública, e vários países, incluindo a Índia, Singapura e o Japão, usam limites neste intervalo na prática clínica. O limite do abaixo do peso mantém-se em 18,5 e o valor do IMC em si não muda — apenas desce o ponto a partir do qual começa a ser considerado elevado. Escolhe esta classificação se tiveres origens no sul ou no leste da Ásia, ou se o teu médico usar contigo os pontos de ação mais baixos.</string>
+
+    <!-- On-device chat assistant -->
+    <string name="chat_title">Pergunta ao treinador</string>
+    <string name="chat_form_tips_title">Dicas de execução</string>
+    <string name="chat_new_chat">Nova conversa</string>
+    <string name="chat_input_placeholder">Pergunta sobre os teus treinos...</string>
+    <string name="chat_send">Enviar</string>
+    <string name="chat_stop">Parar</string>
+    <string name="chat_retry">Tentar novamente</string>
+    <string name="chat_ask_exercise">Perguntar sobre este exercício</string>
+    <string name="chat_ask_workout">Perguntar sobre este treino</string>
+    <string name="chat_on_device_subtitle">Funciona no dispositivo, com os teus treinos, rotinas, exercícios e métricas corporais registados.</string>
+    <string name="chat_thinking">A pensar...</string>
+    <string name="chat_cancelled">Parado</string>
+    <string name="chat_status_apple_intelligence_disabled">Ativa o Apple Intelligence nas Definições para conversares com os teus dados de treino.</string>
+    <string name="chat_status_model_downloading">A transferir o modelo de linguagem no dispositivo. A conversa estará pronta em breve.</string>
+    <string name="chat_status_unavailable">A conversa com IA no dispositivo não está disponível neste dispositivo.</string>
+    <string name="chat_error_unavailable">O modelo no dispositivo está atualmente indisponível.</string>
+    <string name="chat_error_context_too_long">A conversa ficou demasiado longa para o limite do dispositivo. Toca em Nova conversa para continuar.</string>
+    <string name="chat_error_generation_failed">Não foi possível gerar uma resposta. Tenta novamente.</string>
+    <string name="chat_prompt_summary">Como tem corrido o meu treino?</string>
+    <string name="chat_prompt_review_progress">Analisar o meu progresso a partir do histórico de treinos</string>
+    <string name="chat_prompt_prs">Quais são os meus melhores levantamentos?</string>
+    <string name="chat_prompt_last_workout">Resumir o meu último treino</string>
+    <string name="chat_prompt_next_routine">Que treino devo fazer a seguir?</string>
+    <string name="chat_prompt_suggest_routine">Sugerir uma rotina de treino</string>
+    <string name="chat_add_as_program">Adicionar como programa</string>
+    <string name="chat_prompt_exercise_progression">Como está a evoluir o meu %1$s?</string>
+    <string name="chat_prompt_exercise_form">Dicas de execução para %1$s</string>
+    <string name="chat_prompt_exercise_substitutes">Boas alternativas para %1$s</string>
+    <string name="chat_prompt_day_summary">Como se compara este treino?</string>
+    <string name="chat_scroll_to_bottom">Ir para o fim</string>
+
+    <!-- AI content reporting -->
+    <string name="ai_report_action">Denunciar</string>
+    <string name="ai_report_dialog_title">Denunciar conteúdo de IA</string>
+    <string name="ai_report_dialog_subtitle">As respostas assinaladas são ocultadas de imediato. O Train Free funciona offline, por isso as denúncias são guardadas localmente no teu dispositivo.</string>
+    <string name="ai_report_reason_offensive">Ofensivo ou prejudicial</string>
+    <string name="ai_report_reason_unsafe_advice">Conselhos de treino ou médicos perigosos</string>
+    <string name="ai_report_reason_inaccurate">Dados imprecisos ou inventados</string>
+    <string name="ai_report_reason_other">Outro</string>
+    <string name="ai_report_note_placeholder">Detalhes adicionais (opcional)</string>
+    <string name="ai_report_submit">Denunciar</string>
+    <string name="ai_report_message_hidden">Resposta ocultada e denunciada.</string>
+    <string name="ai_report_insight_hidden">Perspetiva ocultada e denunciada.</string>
+    <string name="workout_title">Título do treino</string>
+    <string name="rename_workout">Mudar o nome do treino</string>
+
+    <!-- Backup & restore -->
+    <string name="backup_section">Cópia de segurança</string>
+    <string name="export_backup">Exportar cópia de segurança</string>
+    <string name="import_backup">Importar cópia de segurança</string>
+    <string name="restore_from_backup">Restaurar a partir de cópia de segurança</string>
+    <string name="restore_backup_title">Restaurar cópia de segurança?</string>
+    <string name="restore_backup_message">Isto substitui os teus dados atuais pela cópia de segurança de %1$s (%2$d treinos, %3$d programas, %4$d entradas do diário).</string>
+    <string name="restore">Restaurar</string>
+    <string name="restoring">A restaurar…</string>
+    <string name="exporting">A exportar…</string>
+    <string name="backup_export_succeeded">Cópia de segurança exportada.</string>
+    <string name="backup_import_succeeded">Cópia de segurança restaurada.</string>
+    <string name="backup_error_title">Erro na cópia de segurança</string>
+    <string name="backup_error_invalid_file">O ficheiro selecionado não é uma cópia de segurança válida do Train Free.</string>
+    <string name="backup_error_unsupported_version">Esta cópia de segurança foi criada por uma versão mais recente do Train Free. Atualiza a aplicação para a restaurar.</string>
+    <string name="backup_error_missing_profile">Esta cópia de segurança não contém um perfil.</string>
+    <string name="backup_error_export_failed">Não foi possível exportar o ficheiro da cópia de segurança.</string>
+    <string name="backup_error_import_failed">Não foi possível restaurar a cópia de segurança. Os teus dados existentes não foram alterados.</string>
+
+    <!-- Google Drive backup & restore -->
+    <string name="google_drive_auto_backup">Cópia de segurança automática para o Google Drive</string>
+    <string name="google_drive_sync_now">Sincronizar agora</string>
+    <string name="google_drive_syncing">A sincronizar com o Google Drive…</string>
+    <string name="google_drive_restore">Restaurar a partir do Google Drive</string>
+    <string name="google_drive_reconnect">Voltar a ligar ao Google Drive</string>
+    <string name="google_drive_last_synced">Última sincronização: %1$s</string>
+    <string name="google_drive_pending_sync">Cópia de segurança pendente — será sincronizada quando estiveres online</string>
+    <string name="google_drive_reconnect_needed">A sessão do Google Drive expirou. Volta a ligar para retomar as cópias de segurança.</string>
+    <string name="google_drive_conflict_title">Cópia de segurança encontrada no Google Drive</string>
+    <string name="google_drive_conflict_message">Já existe no teu Google Drive uma cópia de segurança do Train Free de %1$s (%2$d treinos, %3$d programas, %4$d entradas do diário). Queres restaurá-la ou substituí-la pelos dados deste dispositivo?</string>
+    <string name="google_drive_overwrite">Substituir cópia de segurança do Drive</string>
+    <string name="google_drive_notice_enabled">Cópia de segurança automática do Google Drive ativada.</string>
+    <string name="google_drive_notice_synced">Cópia de segurança feita no Google Drive.</string>
+    <string name="google_drive_notice_restored">Cópia de segurança restaurada a partir do Google Drive.</string>
+    <string name="google_drive_error_title">Erro do Google Drive</string>
+    <string name="google_drive_error_auth">Não foi possível iniciar sessão no Google Drive. Tenta novamente.</string>
+    <string name="google_drive_error_offline">Sem ligação à internet. A tua cópia de segurança será repetida automaticamente quando voltares a estar online.</string>
+    <string name="google_drive_error_not_found">Não foi encontrada nenhuma cópia de segurança do Train Free nesta conta do Google Drive.</string>
+    <string name="google_drive_error_not_configured">O ID de cliente OAuth do Google Drive não está configurado nesta compilação.</string>
+    <string name="google_drive_error_quota_exceeded">O armazenamento do teu Google Drive está cheio.</string>
+    <string name="google_drive_error_unknown">A sincronização com o Google Drive falhou. Tenta novamente.</string>
+</resources>
