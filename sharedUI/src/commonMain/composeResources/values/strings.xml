@@ -11,6 +11,7 @@
     <string name="edit">Edit</string>
     <string name="add">Add</string>
     <string name="ok">OK</string>
+    <string name="done">Done</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
     <string name="create">Create</string>
@@ -48,7 +49,9 @@
     </plurals>
     <string name="workout_complete_1rm_gain">+%1$s %2$s</string>
     <string name="workout_complete_1rm_first">First PR</string>
-    <string name="workout_complete_update_routine">Update Routine with Changes</string>
+    <string name="workout_complete_update_routine_prompt">Your workout is saved. Update the routine with your changes?</string>
+    <string name="workout_complete_keep_routine">Keep Routine as Is</string>
+    <string name="workout_complete_update_routine">Update Routine</string>
 
     <!-- Workout session / routine editor -->
     <string name="add_exercise_caps">ADD EXERCISE</string>
@@ -113,6 +116,15 @@
         <item quantity="one">%1$d exercise</item>
         <item quantity="other">%1$d exercises</item>
     </plurals>
+    <string name="no_workouts_yet">No workouts yet</string>
+    <plurals name="workout_count">
+        <item quantity="one">%1$d workout</item>
+        <item quantity="other">%1$d workouts</item>
+    </plurals>
+    <string name="workout_usage_summary">%1$s · Last: %2$s</string>
+    <string name="relative_date_today">Today</string>
+    <string name="relative_date_yesterday">Yesterday</string>
+    <string name="relative_date_days_ago">%1$d days ago</string>
 
     <!-- Exercises -->
     <string name="add_exercise_cd">Add Exercise</string>

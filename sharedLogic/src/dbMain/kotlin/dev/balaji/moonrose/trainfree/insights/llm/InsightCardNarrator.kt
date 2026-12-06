@@ -22,9 +22,6 @@ object InsightCardNarrator {
     /** Bump whenever prompt wording changes; invalidates every cached narration. */
     internal const val PROMPT_VERSION = 6
 
-    /** Supported app languages, keyed by [currentLanguageTag]; anything else falls back to English. */
-    private val LANGUAGE_NAMES = mapOf("sv" to "Swedish")
-
     private const val PREAMBLE =
         "You are a concise strength-training coach writing one short insight " +
             "inside a workout tracking app. Use ONLY the numbers provided; never " +
@@ -83,7 +80,7 @@ object InsightCardNarrator {
                     "Logged body weight:"
         }
         val focus = focusOverride ?: defaultFocus
-        val languageName = LANGUAGE_NAMES[currentLanguageTag()] ?: "English"
+        val languageName = languageNameForTag()
         val instructions = "$PREAMBLE $focus Respond in $languageName, matching the app's current language."
         val prompt = "$taskLine\n\n$context\n\n$profileLine\nWrite the insight."
         return CardNarrationRequest(

@@ -15,6 +15,8 @@ data class Profile(
 data class Program(
     val id: Long,
     val name: String,
+    val workoutCount: Int = 0,
+    val lastPerformedAtMillis: Long? = null,
 )
 
 data class Routine(
@@ -22,6 +24,8 @@ data class Routine(
     val name: String,
     val programId: Long,
     val position: Int,
+    val workoutCount: Int = 0,
+    val lastPerformedAtMillis: Long? = null,
 )
 
 /**

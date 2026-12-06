@@ -9,14 +9,24 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 
 object ProgramRepository {
-    val programs: Flow<List<Program>> =
-        AppDb.db.programDao().observeAll().map { entities -> entities.map { it.toDomain() } }
-
     val routines: Flow<List<Routine>> =
-        AppDb.db.routineDao().observeAll().map { entities -> entities.map { it.toDomain() } }
+        combine(
+            AppDb.db.routineDao().observeAll(),
+            AppDb.db.workoutSessionDao().observeWorkoutStatsByRoutine(PROFILE_ID),
+        ) { entities, stats ->
+            attachRoutineWorkoutStats(entities.map { it.toDomain() }, stats)
+        }
+
+    val programs: Flow<List<Program>> =
+        combine(
+            AppDb.db.programDao().observeAll(),
+            routines,
+        ) { entities, routinesWithStats ->
+            attachProgramWorkoutStats(entities.map { it.toDomain() }, routinesWithStats)
+        }
 
     private val _routineStructureRevision = MutableStateFlow(0L)
 
@@ -169,6 +179,35 @@ internal suspend fun AppDatabase.insertSampleProgram(
             }
             programId
         }
+    }
+}
+
+internal fun attachRoutineWorkoutStats(
+    routines: List<Routine>,
+    stats: List<RoutineWorkoutStatsRow>,
+): List<Routine> {
+    val statsByRoutine = stats.associateBy { it.routineId }
+    return routines.map { routine ->
+        val row = statsByRoutine[routine.id]
+        if (row == null) {
+            routine.copy(workoutCount = 0, lastPerformedAtMillis = null)
+        } else {
+            routine.copy(workoutCount = row.workoutCount, lastPerformedAtMillis = row.lastPerformedAt)
+        }
+    }
+}
+
+internal fun attachProgramWorkoutStats(
+    programs: List<Program>,
+    routinesWithStats: List<Routine>,
+): List<Program> {
+    val routinesByProgram = routinesWithStats.groupBy { it.programId }
+    return programs.map { program ->
+        val programRoutines = routinesByProgram[program.id].orEmpty()
+        program.copy(
+            workoutCount = programRoutines.sumOf { it.workoutCount },
+            lastPerformedAtMillis = programRoutines.mapNotNull { it.lastPerformedAtMillis }.maxOrNull(),
+        )
     }
 }
 

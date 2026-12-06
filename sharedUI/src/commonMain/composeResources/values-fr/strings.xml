@@ -11,6 +11,7 @@
     <string name="edit">Modifier</string>
     <string name="add">Ajouter</string>
     <string name="ok">OK</string>
+    <string name="done">Terminé</string>
     <string name="yes">Oui</string>
     <string name="no">Non</string>
     <string name="create">Créer</string>
@@ -49,6 +50,9 @@
     </plurals>
     <string name="workout_complete_1rm_gain">+%1$s %2$s</string>
     <string name="workout_complete_1rm_first">Premier RP</string>
+    <string name="workout_complete_update_routine_prompt">Ta séance est enregistrée. Mettre à jour la routine avec tes modifications ?</string>
+    <string name="workout_complete_keep_routine">Garder la routine</string>
+    <string name="workout_complete_update_routine">Mettre à jour la routine</string>
 
     <!-- Workout session / routine editor -->
     <string name="add_exercise_caps">AJOUTER UN EXERCICE</string>
@@ -114,6 +118,16 @@
         <item quantity="many">%1$d exercices</item>
         <item quantity="other">%1$d exercices</item>
     </plurals>
+    <string name="no_workouts_yet">Aucune séance pour le moment</string>
+    <plurals name="workout_count">
+        <item quantity="one">%1$d séance</item>
+        <item quantity="many">%1$d séances</item>
+        <item quantity="other">%1$d séances</item>
+    </plurals>
+    <string name="workout_usage_summary">%1$s · Dernière : %2$s</string>
+    <string name="relative_date_today">Aujourd'hui</string>
+    <string name="relative_date_yesterday">Hier</string>
+    <string name="relative_date_days_ago">il y a %1$d jours</string>
 
     <!-- Exercises -->
     <string name="add_exercise_cd">Ajouter un exercice</string>

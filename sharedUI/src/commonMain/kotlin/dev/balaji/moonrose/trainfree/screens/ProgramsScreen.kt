@@ -450,6 +450,13 @@ private fun ProgramRow(
                 )
             }
         },
+        supportingContent = {
+            Text(
+                workoutUsageSubtitle(program.workoutCount, program.lastPerformedAtMillis),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
     ) {
         Text(program.name)
     }
@@ -511,9 +518,37 @@ private fun RoutineRow(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },
+        supportingContent = {
+            Text(
+                workoutUsageSubtitle(routine.workoutCount, routine.lastPerformedAtMillis),
+                modifier = Modifier.padding(start = 16.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
     ) {
         Text(routine.name, modifier = Modifier.padding(start = 16.dp))
     }
+}
+
+@Composable
+private fun workoutUsageSubtitle(workoutCount: Int, lastPerformedAtMillis: Long?): String {
+    if (workoutCount <= 0 || lastPerformedAtMillis == null) {
+        return stringResource(Res.string.no_workouts_yet)
+    }
+    val countText = pluralStringResource(Res.plurals.workout_count, workoutCount, workoutCount)
+    val daysAgo = WeekMath.relativeWorkoutDaysAgo(
+        lastPerformedEpochDay = WeekMath.epochDayFromMillis(lastPerformedAtMillis),
+        todayEpochDay = WeekMath.todayEpochDay(),
+    )
+    val dateText = when (daysAgo) {
+        0 -> stringResource(Res.string.relative_date_today)
+        1 -> stringResource(Res.string.relative_date_yesterday)
+        in 2 until WeekMath.RELATIVE_WORKOUT_DATE_MAX_DAYS ->
+            stringResource(Res.string.relative_date_days_ago, daysAgo!!)
+        else -> formatRegionalMediumDate(lastPerformedAtMillis)
+    }
+    return stringResource(Res.string.workout_usage_summary, countText, dateText)
 }
 
 @Composable

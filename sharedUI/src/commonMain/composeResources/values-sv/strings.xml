@@ -11,6 +11,7 @@
     <string name="edit">Redigera</string>
     <string name="add">Lägg till</string>
     <string name="ok">OK</string>
+    <string name="done">Klar</string>
     <string name="yes">Ja</string>
     <string name="no">Nej</string>
     <string name="create">Skapa</string>
@@ -48,7 +49,9 @@
     </plurals>
     <string name="workout_complete_1rm_gain">+%1$s %2$s</string>
     <string name="workout_complete_1rm_first">Första PB</string>
-    <string name="workout_complete_update_routine">Uppdatera rutinen med ändringarna</string>
+    <string name="workout_complete_update_routine_prompt">Ditt träningspass är sparat. Uppdatera rutinen med dina ändringar?</string>
+    <string name="workout_complete_keep_routine">Behåll rutinen</string>
+    <string name="workout_complete_update_routine">Uppdatera rutinen</string>
 
     <!-- Workout session / routine editor -->
     <string name="add_exercise_caps">LÄGG TILL ÖVNING</string>
@@ -113,6 +116,15 @@
         <item quantity="one">%1$d övning</item>
         <item quantity="other">%1$d övningar</item>
     </plurals>
+    <string name="no_workouts_yet">Inga pass än</string>
+    <plurals name="workout_count">
+        <item quantity="one">%1$d pass</item>
+        <item quantity="other">%1$d pass</item>
+    </plurals>
+    <string name="workout_usage_summary">%1$s · Senast: %2$s</string>
+    <string name="relative_date_today">Idag</string>
+    <string name="relative_date_yesterday">Igår</string>
+    <string name="relative_date_days_ago">%1$d dagar sedan</string>
 
     <!-- Exercises -->
     <string name="add_exercise_cd">Lägg till övning</string>
@@ -163,6 +175,8 @@
     <string name="height">Längd</string>
     <string name="weight_kg_value">%1$s kg</string>
     <string name="height_cm_value">%1$s cm</string>
+    <string name="weight_lb_value">%1$s lb</string>
+    <string name="height_ft_in_value">%1$s ft %2$s in</string>
     <string name="weight_kg_label">Vikt (kg)</string>
     <string name="height_cm_label">Längd (cm)</string>
     <string name="gender_male">Man</string>
@@ -181,6 +195,18 @@
     <string name="exact_alarm_prompt_title">Bakgrundsaviseringar för timer</string>
     <string name="not_now">Inte nu</string>
     <string name="exact_alarm_hint_message">Tillåt Larm och påminnelser i systeminställningarna för exakta vilotimeraviseringar i bakgrunden.</string>
+    <string name="health_sync_section">Health Connect</string>
+    <string name="health_sync_workouts">Synka slutförda pass</string>
+    <string name="health_sync_weight">Synka kroppsvikt (tvåvägs)</string>
+    <string name="health_sync_weight_now">Synka vikt nu</string>
+    <string name="health_sync_weight_syncing">Synkar…</string>
+    <string name="health_sync_weight_imported">%1$d viktposter importerade</string>
+    <string name="health_sync_weight_up_to_date">Kroppsvikten är uppdaterad</string>
+    <string name="health_sync_denied_title">Hälsoåtkomst krävs</string>
+    <string name="health_sync_denied_message">Tillåt Train Free att komma åt hälsodata i systeminställningarna för att aktivera synkning.</string>
+    <string name="health_sync_not_installed_message">Installera eller uppdatera Health Connect från Google Play för att aktivera synkning.</string>
+    <string name="health_rationale_title">Hur Train Free använder Health Connect</string>
+    <string name="health_rationale_body">Train Free skriver slutförda styrkepass till Health Connect och synkar kroppsvikt tvåvägs så att mätningar från smarta vågar visas automatiskt. Ingen data lämnar din enhet.</string>
     <string name="week_starts_on">Veckan börjar på</string>
     <string name="appearance">Utseende</string>
     <string name="weight_units">Viktenheter</string>
@@ -285,6 +311,9 @@
     <!-- Weight units -->
     <string name="unit_kg">kg</string>
     <string name="unit_lb">lb</string>
+    <string name="unit_cm">cm</string>
+    <string name="unit_ft">ft</string>
+    <string name="unit_in">in</string>
     <string name="unit_km">km</string>
     <string name="unit_mi">mi</string>
     <string name="unit_s">s</string>
@@ -446,9 +475,12 @@
     <string name="chat_error_context_too_long">Konversationen blev för lång för enhetens gräns. Tryck på Ny chatt för att fortsätta.</string>
     <string name="chat_error_generation_failed">Kunde inte generera ett svar. Försök igen.</string>
     <string name="chat_prompt_summary">Hur har min träning gått på senaste tiden?</string>
+    <string name="chat_prompt_review_progress">Granska mina framsteg från träningshistoriken</string>
     <string name="chat_prompt_prs">Vilka är mina bästa lyft?</string>
     <string name="chat_prompt_last_workout">Sammanfatta mitt senaste pass</string>
     <string name="chat_prompt_next_routine">Vilket pass bör jag köra härnäst?</string>
+    <string name="chat_prompt_suggest_routine">Föreslå ett träningsschema</string>
+    <string name="chat_add_as_program">Lägg till som program</string>
     <string name="chat_prompt_exercise_progression">Hur utvecklas min %1$s?</string>
     <string name="chat_prompt_exercise_form">Tekniktips för %1$s</string>
     <string name="chat_prompt_exercise_substitutes">Bra alternativ till %1$s</string>

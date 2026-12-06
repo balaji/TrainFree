@@ -85,15 +85,24 @@ private struct WorkoutCompletionCard: View {
                     .background(Color(.secondarySystemBackground), in: Capsule())
             }
 
+            if celebration.canUpdateRoutine {
+                Text(L10n.workoutCompleteUpdateRoutinePrompt)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 4)
+            }
+
             Button(action: onDismiss) {
-                Text(L10n.ok)
+                Text(celebration.canUpdateRoutine ? L10n.workoutCompleteKeepRoutine : L10n.done)
                     .fontWeight(.semibold)
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .buttonBorderShape(.capsule)
-            .padding(.top, 4)
+            .padding(.top, celebration.canUpdateRoutine ? 0 : 4)
 
             if celebration.canUpdateRoutine {
                 Button(action: onUpdateRoutine) {

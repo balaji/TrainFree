@@ -72,6 +72,13 @@ data class RoutineLastPerformedRow(
     @ColumnInfo(name = "last_performed_at") val lastPerformedAt: Long,
 )
 
+/** Projection for routine workout summary: completed count and latest timestamp per routine. */
+data class RoutineWorkoutStatsRow(
+    @ColumnInfo(name = "routine_id") val routineId: Long,
+    @ColumnInfo(name = "workout_count") val workoutCount: Int,
+    @ColumnInfo(name = "last_performed_at") val lastPerformedAt: Long,
+)
+
 /** Projection for chat session summaries: one completed working set joined with exercise metadata. */
 data class SessionDetailWithExerciseRow(
     @ColumnInfo(name = "workout_session_id") val workoutSessionId: Long,
@@ -409,6 +416,14 @@ interface WorkoutSessionDao {
             "GROUP BY routine_id",
     )
     suspend fun getLastPerformedByRoutine(profileId: Long): List<RoutineLastPerformedRow>
+
+    @Query(
+        "SELECT routine_id AS routine_id, COUNT(*) AS workout_count, MAX(performed_at) AS last_performed_at " +
+            "FROM workout_sessions " +
+            "WHERE profile_id = :profileId AND completed_at IS NOT NULL AND routine_id IS NOT NULL " +
+            "GROUP BY routine_id",
+    )
+    fun observeWorkoutStatsByRoutine(profileId: Long): Flow<List<RoutineWorkoutStatsRow>>
 
     @Insert
     suspend fun insert(session: WorkoutSessionEntity): Long

@@ -55,6 +55,7 @@ internal fun SwipeRevealRow(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     trailingContent: (@Composable () -> Unit)? = null,
+    supportingContent: (@Composable () -> Unit)? = null,
     headlineContent: @Composable () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -97,6 +98,7 @@ internal fun SwipeRevealRow(
         }
         ListItem(
             headlineContent = headlineContent,
+            supportingContent = supportingContent,
             trailingContent = trailingContent,
             colors = ListItemDefaults.colors(containerColor = containerColor),
             modifier = Modifier

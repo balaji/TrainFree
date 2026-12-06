@@ -2,14 +2,13 @@ package dev.balaji.moonrose.trainfree.chat
 
 import dev.balaji.moonrose.trainfree.calendar.WeekMath
 import dev.balaji.moonrose.trainfree.insights.llm.currentLanguageTag
+import dev.balaji.moonrose.trainfree.insights.llm.languageNameForTag
 
 /**
  * Assembles concise, guardrail-enforced system instructions and windowed
  * conversation transcripts sized for ~4K-token on-device models.
  */
 internal object ChatPromptBuilder {
-    private val LANGUAGE_NAMES = mapOf("sv" to "Swedish")
-
     internal const val DEFAULT_MAX_HISTORY_TURNS = 6
     internal const val DEFAULT_MAX_HISTORY_CHARS = 2400
 
@@ -19,7 +18,7 @@ internal object ChatPromptBuilder {
         languageTag: String = currentLanguageTag(),
         todayEpochDay: Long = WeekMath.todayEpochDay(),
     ): String {
-        val languageName = LANGUAGE_NAMES[languageTag] ?: "English"
+        val languageName = languageNameForTag(languageTag)
         if (seedContext.kind == "exercise" && seedContext.readOnly) {
             val exerciseLabel = seedContext.exerciseName.trim().ifEmpty { "this exercise" }
             return "You are a knowledgeable, factual strength-training coach inside the Train Free workout app. " +

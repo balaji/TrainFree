@@ -72,6 +72,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -85,6 +86,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import dev.balaji.moonrose.trainfree.AppIconBackgroundColor
 import dev.balaji.moonrose.trainfree.db.DraftWorkSet
 import dev.balaji.moonrose.trainfree.db.ProgramRepository
 import dev.balaji.moonrose.trainfree.db.RoutineDetailUiState
@@ -189,6 +191,8 @@ fun RoutineDetailScreen(route: RoutineDetailRoute, onNavigate: (Route) -> Unit, 
                                 ),
                             )
                         },
+                        containerColor = AppIconBackgroundColor,
+                        contentColor = Color.White,
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = stringResource(Res.string.start_workout))
                     }

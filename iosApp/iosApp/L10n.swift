@@ -26,6 +26,7 @@ enum L10n {
     static let edit = String(localized: "edit", defaultValue: "Edit")
     static let add = String(localized: "add", defaultValue: "Add")
     static let ok = String(localized: "ok", defaultValue: "OK")
+    static let done = String(localized: "done", defaultValue: "Done")
     static let yes = String(localized: "yes", defaultValue: "Yes")
     static let no = String(localized: "no", defaultValue: "No")
     static let collapse = String(localized: "collapse", defaultValue: "Collapse")
@@ -35,7 +36,6 @@ enum L10n {
     static let close = String(localized: "close", defaultValue: "Close")
     static let somethingWentWrong = String(localized: "something_went_wrong", defaultValue: "Something went wrong")
     // iOS-only
-    static let done = String(localized: "done", defaultValue: "Done")
     static let select = String(localized: "select", defaultValue: "Select")
     static let any = String(localized: "any", defaultValue: "Any")
     static let rename = String(localized: "rename", defaultValue: "Rename")
@@ -72,7 +72,9 @@ enum L10n {
         String(localized: "workout_complete_1rm_gain", defaultValue: "+\(gain) \(unit)")
     }
     static let workoutComplete1RmFirst = String(localized: "workout_complete_1rm_first", defaultValue: "First PR")
-    static let workoutCompleteUpdateRoutine = String(localized: "workout_complete_update_routine", defaultValue: "Update Routine with Changes")
+    static let workoutCompleteUpdateRoutinePrompt = String(localized: "workout_complete_update_routine_prompt", defaultValue: "Your workout is saved. Update the routine with your changes?")
+    static let workoutCompleteKeepRoutine = String(localized: "workout_complete_keep_routine", defaultValue: "Keep Routine as Is")
+    static let workoutCompleteUpdateRoutine = String(localized: "workout_complete_update_routine", defaultValue: "Update Routine")
 
     // MARK: - Workout session / routine editor
     static let addExercise = String(localized: "add_exercise_cd", defaultValue: "Add Exercise")
@@ -139,6 +141,20 @@ enum L10n {
         count == 1
             ? String(localized: "exercise_count_one", defaultValue: "1 exercise")
             : String(localized: "exercise_count", defaultValue: "\(count) exercises")
+    }
+    static let noWorkoutsYet = String(localized: "no_workouts_yet", defaultValue: "No workouts yet")
+    static func workoutCount(_ count: Int) -> String {
+        count == 1
+            ? String(localized: "workout_count_one", defaultValue: "1 workout")
+            : String(localized: "workout_count", defaultValue: "\(count) workouts")
+    }
+    static func workoutUsageSummary(_ countText: String, _ lastDate: String) -> String {
+        String(localized: "workout_usage_summary", defaultValue: "\(countText) · Last: \(lastDate)")
+    }
+    static let relativeDateToday = String(localized: "relative_date_today", defaultValue: "Today")
+    static let relativeDateYesterday = String(localized: "relative_date_yesterday", defaultValue: "Yesterday")
+    static func relativeDateDaysAgo(_ days: Int) -> String {
+        String(localized: "relative_date_days_ago", defaultValue: "\(days) days ago")
     }
 
     // MARK: - Sample programs (ids from sharedLogic's SampleProgram)

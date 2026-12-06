@@ -277,6 +277,30 @@ class ChatStateTest {
         )
         assertTrue(svInstructions.contains("Respond in Swedish."))
         assertTrue(svInstructions.contains("Today's date is "))
+
+        val deInstructions = ChatPromptBuilder.buildInstructions(
+            seedContext = ChatSeedContext(kind = "exercise", exerciseName = "Squat"),
+            supportsToolCalling = true,
+            languageTag = "de",
+            todayEpochDay = 20_774L,
+        )
+        assertTrue(deInstructions.contains("Respond in German."))
+
+        for ((tag, name) in listOf(
+            "fr" to "French",
+            "es" to "Spanish",
+            "it" to "Italian",
+            "pt" to "Portuguese",
+            "ja" to "English",
+        )) {
+            val langInstructions = ChatPromptBuilder.buildInstructions(
+                seedContext = ChatSeedContext(kind = "exercise", exerciseName = "Squat"),
+                supportsToolCalling = true,
+                languageTag = tag,
+                todayEpochDay = 20_774L,
+            )
+            assertTrue(langInstructions.contains("Respond in $name."))
+        }
         assertTrue(svInstructions.contains("Squat"))
         assertTrue(svInstructions.contains("No medical"))
         assertTrue(svInstructions.contains("use your own strength-training knowledge"))
