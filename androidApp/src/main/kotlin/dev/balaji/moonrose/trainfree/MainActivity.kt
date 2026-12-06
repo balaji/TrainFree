@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             App(
                 showDeveloperTools = BuildConfig.ENABLE_TEST_DATA,
-                appVersion = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                appVersion = "v${BuildConfig.VERSION_NAME}",
             )
         }
         requestInitialNotificationPermissionIfNeeded()

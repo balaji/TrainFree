@@ -33,9 +33,6 @@ struct ProfileView: View {
     private static var appVersionText: String? {
         guard let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
               !version.isEmpty else { return nil }
-        if let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String, !build.isEmpty {
-            return "v\(version) (\(build))"
-        }
         return "v\(version)"
     }
 
