@@ -734,7 +734,7 @@ private fun ActiveSessionOverlay(
     }
 }
 
-private val AppIconBackgroundColor = Color(0xFF7B1E2B)
+internal val AppIconBackgroundColor = Color(0xFF7B1E2B)
 
 /**
  * Bottom-right floating workout button and its two flowing options ("Empty

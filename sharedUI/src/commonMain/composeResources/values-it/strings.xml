@@ -11,6 +11,7 @@
     <string name="edit">Modifica</string>
     <string name="add">Aggiungi</string>
     <string name="ok">OK</string>
+    <string name="done">Fine</string>
     <string name="yes">Sì</string>
     <string name="no">No</string>
     <string name="create">Crea</string>
@@ -49,6 +50,9 @@
     </plurals>
     <string name="workout_complete_1rm_gain">+%1$s %2$s</string>
     <string name="workout_complete_1rm_first">Primo PR</string>
+    <string name="workout_complete_update_routine_prompt">Il tuo allenamento è stato salvato. Aggiornare la routine con le tue modifiche?</string>
+    <string name="workout_complete_keep_routine">Mantieni la routine</string>
+    <string name="workout_complete_update_routine">Aggiorna routine</string>
 
     <!-- Workout session / routine editor -->
     <string name="add_exercise_caps">AGGIUNGI ESERCIZIO</string>

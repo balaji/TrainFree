@@ -149,13 +149,31 @@ internal fun WorkoutCompletionDialog(
                     }
                 }
 
+                if (celebration.canUpdateRoutine) {
+                    Text(
+                        text = stringResource(Res.string.workout_complete_update_routine_prompt),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+
                 Button(
                     onClick = onDismiss,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp),
+                        .let { if (celebration.canUpdateRoutine) it else it.padding(top = 4.dp) },
                 ) {
-                    Text(stringResource(Res.string.ok))
+                    Text(
+                        stringResource(
+                            if (celebration.canUpdateRoutine) {
+                                Res.string.workout_complete_keep_routine
+                            } else {
+                                Res.string.done
+                            },
+                        ),
+                    )
                 }
 
                 if (celebration.canUpdateRoutine) {

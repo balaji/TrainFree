@@ -13,6 +13,12 @@ from typing import Callable
 DEFAULT_LOCALES: dict[str, tuple[str, str]] = {
     "en": ("en", "US"),
     "sv": ("sv", "SE"),
+    "de": ("de", "DE"),
+    "fr": ("fr", "FR"),
+    "es": ("es", "ES"),
+    "it": ("it", "IT"),
+    "pt": ("pt", "PT"),
+    "pt-BR": ("pt", "BR"),
 }
 
 

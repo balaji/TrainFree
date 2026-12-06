@@ -339,7 +339,7 @@ struct ProgramsView: View {
                 promptText = program.name
                 prompt = .renameProgram(program)
             } label: {
-                Image(systemName: "pencil")
+                Image(systemName: "square.and.pencil")
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.borderless)
@@ -354,7 +354,7 @@ struct ProgramsView: View {
                 promptText = program.name
                 prompt = .renameProgram(program)
             } label: {
-                Label(L10n.rename, systemImage: "pencil")
+                Label(L10n.rename, systemImage: "square.and.pencil")
             }
             Button(role: .destructive) { deleteTarget = .program(program) } label: {
                 Label(L10n.delete, systemImage: "trash")
@@ -368,7 +368,7 @@ struct ProgramsView: View {
                 promptText = program.name
                 prompt = .renameProgram(program)
             } label: {
-                Label(L10n.rename, systemImage: "pencil")
+                Label(L10n.rename, systemImage: "square.and.pencil")
             }.tint(.blue)
         }
 
@@ -391,7 +391,7 @@ struct ProgramsView: View {
                             promptText = routine.name
                             prompt = .renameRoutine(routine)
                         } label: {
-                            Label(L10n.rename, systemImage: "pencil")
+                            Label(L10n.rename, systemImage: "square.and.pencil")
                         }.tint(.blue)
                     }
                 }

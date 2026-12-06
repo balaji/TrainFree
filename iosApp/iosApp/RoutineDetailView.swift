@@ -161,9 +161,9 @@ struct RoutineDetailView: View {
                         .font(.title2)
                         .foregroundStyle(.white)
                         .frame(width: 56, height: 56)
-                        .background(Color.blue)
+                        .background(Color.appIconBackground)
                         .clipShape(Circle())
-                        .shadow(color: .blue.opacity(0.3), radius: 8, y: 4)
+                        .shadow(color: Color.appIconBackground.opacity(0.3), radius: 8, y: 4)
                 }
                 .padding(.bottom, hasActiveSession ? 92 : 24)
                 .animation(.easeInOut(duration: 0.2), value: hasActiveSession)
