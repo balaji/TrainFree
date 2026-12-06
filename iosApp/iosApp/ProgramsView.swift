@@ -327,8 +327,13 @@ struct ProgramsView: View {
                 toggle(program)
             } label: {
                 HStack {
-                    Text(program.name)
-                        .foregroundStyle(Color.primary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(program.name)
+                            .foregroundStyle(Color.primary)
+                        Text(workoutUsageSubtitle(count: program.workoutCount, lastPerformedAtMillis: program.lastPerformedAtMillis))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     Spacer()
                 }
                 .contentShape(Rectangle())
@@ -381,7 +386,12 @@ struct ProgramsView: View {
             } else {
                 ForEach(programRoutines, id: \.id) { routine in
                     NavigationLink(value: RoutineTarget(routineId: routine.id, title: routine.name)) {
-                        Text(routine.name)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(routine.name)
+                            Text(workoutUsageSubtitle(count: routine.workoutCount, lastPerformedAtMillis: routine.lastPerformedAtMillis))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     .swipeActions(edge: .trailing) {
                         Button(role: .destructive) { deleteTarget = .routine(routine) } label: {
@@ -450,6 +460,29 @@ struct ProgramsView: View {
                 Label(L10n.copyToMyPrograms, systemImage: "plus")
             }
         }
+    }
+
+    private func workoutUsageSubtitle(count: Int32, lastPerformedAtMillis: KotlinLong?) -> String {
+        guard count > 0, let lastMillis = lastPerformedAtMillis?.int64Value else {
+            return L10n.noWorkoutsYet
+        }
+        let daysAgo = WeekMath.shared.relativeWorkoutDaysAgo(
+            lastPerformedEpochDay: WeekMath.shared.epochDayFromMillis(millis: lastMillis),
+            todayEpochDay: WeekMath.shared.todayEpochDay()
+        )?.intValue
+        let dateText: String
+        switch daysAgo {
+        case 0:
+            dateText = L10n.relativeDateToday
+        case 1:
+            dateText = L10n.relativeDateYesterday
+        case let days? where days >= 2 && days < Int(WeekMath.shared.RELATIVE_WORKOUT_DATE_MAX_DAYS):
+            dateText = L10n.relativeDateDaysAgo(days)
+        default:
+            let date = Date(timeIntervalSince1970: Double(lastMillis) / 1000.0)
+            dateText = DateFormatter.localizedString(from: date, dateStyle: .medium, timeStyle: .none)
+        }
+        return L10n.workoutUsageSummary(L10n.workoutCount(Int(count)), dateText)
     }
 
     private func toggle(_ program: Program) {

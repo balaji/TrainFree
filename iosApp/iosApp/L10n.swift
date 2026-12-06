@@ -142,6 +142,20 @@ enum L10n {
             ? String(localized: "exercise_count_one", defaultValue: "1 exercise")
             : String(localized: "exercise_count", defaultValue: "\(count) exercises")
     }
+    static let noWorkoutsYet = String(localized: "no_workouts_yet", defaultValue: "No workouts yet")
+    static func workoutCount(_ count: Int) -> String {
+        count == 1
+            ? String(localized: "workout_count_one", defaultValue: "1 workout")
+            : String(localized: "workout_count", defaultValue: "\(count) workouts")
+    }
+    static func workoutUsageSummary(_ countText: String, _ lastDate: String) -> String {
+        String(localized: "workout_usage_summary", defaultValue: "\(countText) · Last: \(lastDate)")
+    }
+    static let relativeDateToday = String(localized: "relative_date_today", defaultValue: "Today")
+    static let relativeDateYesterday = String(localized: "relative_date_yesterday", defaultValue: "Yesterday")
+    static func relativeDateDaysAgo(_ days: Int) -> String {
+        String(localized: "relative_date_days_ago", defaultValue: "\(days) days ago")
+    }
 
     // MARK: - Sample programs (ids from sharedLogic's SampleProgram)
     static let sampleFullBody3DayName = String(localized: "sample_full_body_3day_name", defaultValue: "3 Day Full Body")

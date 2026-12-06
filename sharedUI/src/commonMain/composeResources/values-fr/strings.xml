@@ -118,6 +118,16 @@
         <item quantity="many">%1$d exercices</item>
         <item quantity="other">%1$d exercices</item>
     </plurals>
+    <string name="no_workouts_yet">Aucune séance pour le moment</string>
+    <plurals name="workout_count">
+        <item quantity="one">%1$d séance</item>
+        <item quantity="many">%1$d séances</item>
+        <item quantity="other">%1$d séances</item>
+    </plurals>
+    <string name="workout_usage_summary">%1$s · Dernière : %2$s</string>
+    <string name="relative_date_today">Aujourd'hui</string>
+    <string name="relative_date_yesterday">Hier</string>
+    <string name="relative_date_days_ago">il y a %1$d jours</string>
 
     <!-- Exercises -->
     <string name="add_exercise_cd">Ajouter un exercice</string>

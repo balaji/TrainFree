@@ -116,6 +116,15 @@
         <item quantity="one">%1$d övning</item>
         <item quantity="other">%1$d övningar</item>
     </plurals>
+    <string name="no_workouts_yet">Inga pass än</string>
+    <plurals name="workout_count">
+        <item quantity="one">%1$d pass</item>
+        <item quantity="other">%1$d pass</item>
+    </plurals>
+    <string name="workout_usage_summary">%1$s · Senast: %2$s</string>
+    <string name="relative_date_today">Idag</string>
+    <string name="relative_date_yesterday">Igår</string>
+    <string name="relative_date_days_ago">%1$d dagar sedan</string>
 
     <!-- Exercises -->
     <string name="add_exercise_cd">Lägg till övning</string>

@@ -2,11 +2,13 @@ package dev.balaji.moonrose.trainfree.calendar
 
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 
 /**
@@ -57,9 +59,20 @@ data class CalendarModel(
 )
 
 object WeekMath {
+    const val RELATIVE_WORKOUT_DATE_MAX_DAYS: Int = 7
+
     @OptIn(ExperimentalTime::class)
     fun todayEpochDay(): Long =
         Clock.System.todayIn(TimeZone.currentSystemDefault()).toEpochDays()
+
+    @OptIn(ExperimentalTime::class)
+    fun epochDayFromMillis(millis: Long): Long =
+        Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.currentSystemDefault()).date.toEpochDays()
+
+    fun relativeWorkoutDaysAgo(lastPerformedEpochDay: Long, todayEpochDay: Long): Int? {
+        val diff = todayEpochDay - lastPerformedEpochDay
+        return if (diff in 0L until RELATIVE_WORKOUT_DATE_MAX_DAYS.toLong()) diff.toInt() else null
+    }
 
     fun weekStartOnOrBefore(epochDay: Long, weekStart: WeekStart = WeekStart.SUNDAY): Long =
         epochDay - weekDayIndex(LocalDate.fromEpochDays(epochDay), weekStart)
