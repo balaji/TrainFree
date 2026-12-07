@@ -32,7 +32,7 @@ from run_common import (
 )
 
 SIM_NAME = "iPhone 17"
-APP_ID = "dev.balaji.moonrose.trainfree.trainfree"
+APP_ID = "dev.balaji.moonrose.trainfree"
 PROJECT_PATH = "iosApp/iosApp.xcodeproj"
 SCHEME = "iosApp"
 DERIVED_DATA_PATH = "iosApp/build"
