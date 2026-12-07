@@ -1476,7 +1476,7 @@ private fun PlateWeightCell(
             style = MaterialTheme.typography.bodyMedium.copy(
                 textAlign = TextAlign.Center,
                 color = if (value.isEmpty()) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = SetInputPlaceholderAlpha)
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
@@ -1548,7 +1548,7 @@ private fun CompactActualInput(
                         softWrap = false,
                         style = MaterialTheme.typography.bodyMedium.copy(
                             textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = SetInputPlaceholderAlpha),
                         ),
                     )
                 }

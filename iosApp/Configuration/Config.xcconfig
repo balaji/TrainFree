@@ -1,8 +1,8 @@
-TEAM_ID=
+TEAM_ID=53LK5477G3
 
 PRODUCT_NAME=trainfree
 INFOPLIST_KEY_CFBundleDisplayName=Train Free
-PRODUCT_BUNDLE_IDENTIFIER=dev.balaji.moonrose.trainfree.trainfree$(TEAM_ID)
+PRODUCT_BUNDLE_IDENTIFIER=dev.balaji.moonrose.trainfree
 
 CURRENT_PROJECT_VERSION=4
 MARKETING_VERSION=1.1.1

@@ -761,7 +761,7 @@ private fun CompactInput(
                         softWrap = false,
                         style = MaterialTheme.typography.bodyMedium.copy(
                             textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = SetInputPlaceholderAlpha),
                         ),
                     )
                 }
