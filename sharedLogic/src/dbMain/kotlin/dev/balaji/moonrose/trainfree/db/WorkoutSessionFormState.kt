@@ -875,7 +875,7 @@ class WorkoutSessionFormState internal constructor(
         closed = true
         settingsJob?.cancel()
         scope.launch {
-            persistMutex.withLock {
+            val savedSessionId = persistMutex.withLock {
                 AppDb.db.saveCompletedWorkout(
                     mode = mode,
                     routineId = selectedRoutineId,
@@ -885,6 +885,7 @@ class WorkoutSessionFormState internal constructor(
                 )
             }
             GoogleDriveBackupManager.onWorkoutOrJournalChanged()
+            ObsidianSyncManager.onWorkoutSaved(savedSessionId)
             _uiState.value = _uiState.value.copy(
                 saving = false,
                 finished = true,

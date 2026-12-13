@@ -5,6 +5,7 @@ import dev.balaji.moonrose.trainfree.calendar.WeekStart
 import dev.balaji.moonrose.trainfree.insights.BmiClassification
 import dev.balaji.moonrose.trainfree.insights.BmiFormula
 import dev.balaji.moonrose.trainfree.insights.OneRmFormula
+import dev.balaji.moonrose.trainfree.obsidian.ObsidianErrorKind
 import dev.balaji.moonrose.trainfree.model.AppFont
 import dev.balaji.moonrose.trainfree.model.AppFontSize
 import dev.balaji.moonrose.trainfree.model.Appearance
@@ -62,8 +63,22 @@ internal val HEALTH_SYNC_SETTING_KEYS: Set<String> = setOf(
     SETTING_HEALTH_LAST_WEIGHT_SYNC,
 )
 
+// Device-local Obsidian sync state. Never exported into backup files and
+// preserved across restores (see BackupRepository).
+internal const val SETTING_OBSIDIAN_SYNC_ENABLED = "obsidian_sync_enabled"
+internal const val SETTING_OBSIDIAN_SUBFOLDER_PATH = "obsidian_subfolder_path"
+internal const val SETTING_OBSIDIAN_LAST_SYNCED_AT = "obsidian_last_synced_at"
+internal const val SETTING_OBSIDIAN_LAST_ERROR = "obsidian_last_error"
+
+internal val OBSIDIAN_SYNC_SETTING_KEYS: Set<String> = setOf(
+    SETTING_OBSIDIAN_SYNC_ENABLED,
+    SETTING_OBSIDIAN_SUBFOLDER_PATH,
+    SETTING_OBSIDIAN_LAST_SYNCED_AT,
+    SETTING_OBSIDIAN_LAST_ERROR,
+)
+
 internal val DEVICE_LOCAL_SETTING_KEYS: Set<String> =
-    GOOGLE_DRIVE_SETTING_KEYS + HEALTH_SYNC_SETTING_KEYS
+    GOOGLE_DRIVE_SETTING_KEYS + HEALTH_SYNC_SETTING_KEYS + OBSIDIAN_SYNC_SETTING_KEYS
 
 internal const val MAX_PROGRESSION_CARDS = 3
 internal const val MAX_PROGRESSION_EXERCISES = 3
@@ -142,6 +157,18 @@ object UserSettingsRepository {
         set(SETTING_BARBELL_BAR_WEIGHTS, encodeBarWeights(updated))
     }
 
+    suspend fun setObsidianSyncEnabled(enabled: Boolean) =
+        set(SETTING_OBSIDIAN_SYNC_ENABLED, enabled.toString())
+
+    suspend fun setObsidianSubfolderPath(path: String) =
+        set(SETTING_OBSIDIAN_SUBFOLDER_PATH, path)
+
+    suspend fun setObsidianLastSyncedAt(millis: Long?) =
+        set(SETTING_OBSIDIAN_LAST_SYNCED_AT, millis?.toString() ?: "")
+
+    suspend fun setObsidianLastError(error: ObsidianErrorKind?) =
+        set(SETTING_OBSIDIAN_LAST_ERROR, error?.value ?: "")
+
     private suspend fun set(key: String, value: String) {
         val now = nowMillis()
         val existing = AppDb.db.userSettingDao().find(key)
@@ -182,6 +209,10 @@ internal fun List<UserSettingEntity>.toUserSettings(): UserSettings {
         googleDriveLastSyncedAt = byKey[SETTING_GOOGLE_DRIVE_LAST_SYNCED_AT]?.toLongOrNull(),
         googleDrivePendingSync = byKey[SETTING_GOOGLE_DRIVE_PENDING_SYNC].toBoolean(),
         googleDriveLastError = DriveErrorKind.fromValue(byKey[SETTING_GOOGLE_DRIVE_LAST_ERROR]),
+        obsidianSyncEnabled = byKey[SETTING_OBSIDIAN_SYNC_ENABLED].toBoolean(),
+        obsidianSubfolderPath = byKey[SETTING_OBSIDIAN_SUBFOLDER_PATH] ?: "",
+        obsidianLastSyncedAt = byKey[SETTING_OBSIDIAN_LAST_SYNCED_AT]?.toLongOrNull(),
+        obsidianLastError = ObsidianErrorKind.fromValue(byKey[SETTING_OBSIDIAN_LAST_ERROR]),
     )
 }
 

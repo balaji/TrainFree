@@ -73,12 +73,25 @@ internal val MIGRATION_20_21 = object : Migration(20, 21) {
     }
 }
 
+internal val MIGRATION_21_22 = object : Migration(21, 22) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `obsidian_sync_records` (" +
+                "`session_id` INTEGER NOT NULL, " +
+                "`file_name` TEXT NOT NULL, " +
+                "`last_synced_at` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`session_id`), " +
+                "FOREIGN KEY(`session_id`) REFERENCES `workout_sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+    }
+}
+
 fun createDatabase(): AppDatabase =
     databaseBuilder()
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
         .addCallback(ExerciseSeedCallback)
-        .addMigrations(MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21)
+        .addMigrations(MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22)
         // Pre-release safety net for schema history older than v17.
         .fallbackToDestructiveMigration(dropAllTables = true)
         .build()

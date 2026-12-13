@@ -201,6 +201,7 @@ private fun ProfileDetails(profile: Profile, onEdit: () -> Unit) {
         ToolsSection(profile = profile)
         SettingsSection()
         HealthSyncSection()
+        ObsidianSyncSection()
         if (LocalShowDeveloperTools.current) {
             DeveloperSection()
         }

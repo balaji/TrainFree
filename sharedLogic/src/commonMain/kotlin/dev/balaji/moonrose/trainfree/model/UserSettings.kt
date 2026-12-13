@@ -6,6 +6,7 @@ import dev.balaji.moonrose.trainfree.insights.BmiClassification
 import dev.balaji.moonrose.trainfree.insights.BmiFormula
 import dev.balaji.moonrose.trainfree.insights.InsightMath
 import dev.balaji.moonrose.trainfree.insights.OneRmFormula
+import dev.balaji.moonrose.trainfree.obsidian.ObsidianErrorKind
 
 /**
  * App color scheme. Persisted as the lowercase [value] string in
@@ -223,4 +224,12 @@ data class UserSettings(
     val googleDrivePendingSync: Boolean = false,
     /** Most recent Drive failure, cleared on the next successful upload. */
     val googleDriveLastError: DriveErrorKind? = null,
+    /** Whether completed workouts are automatically synced as Markdown notes to Obsidian. */
+    val obsidianSyncEnabled: Boolean = false,
+    /** Optional relative subfolder path inside the selected Obsidian vault folder. */
+    val obsidianSubfolderPath: String = "",
+    /** Epoch millis of the last successful Obsidian note export. */
+    val obsidianLastSyncedAt: Long? = null,
+    /** Most recent Obsidian sync failure, cleared on the next successful export. */
+    val obsidianLastError: ObsidianErrorKind? = null,
 )

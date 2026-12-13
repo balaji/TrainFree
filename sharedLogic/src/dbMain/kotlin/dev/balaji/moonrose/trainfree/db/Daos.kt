@@ -670,3 +670,18 @@ interface JournalEntryDao {
     @Query("DELETE FROM journal_entries")
     suspend fun deleteAll()
 }
+
+@Dao
+interface ObsidianSyncRecordDao {
+    @Query("SELECT * FROM obsidian_sync_records WHERE session_id = :sessionId")
+    suspend fun findBySessionId(sessionId: Long): ObsidianSyncRecordEntity?
+
+    @Query("SELECT * FROM obsidian_sync_records")
+    suspend fun getAll(): List<ObsidianSyncRecordEntity>
+
+    @Upsert
+    suspend fun upsert(record: ObsidianSyncRecordEntity)
+
+    @Query("DELETE FROM obsidian_sync_records")
+    suspend fun deleteAll()
+}

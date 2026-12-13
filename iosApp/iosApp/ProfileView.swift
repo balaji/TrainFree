@@ -26,6 +26,8 @@ struct ProfileView: View {
     @State private var healthSyncImportedCount: Int?
     @State private var backupController = BackupTransferController()
     @State private var driveController = GoogleDriveBackupController()
+    @State private var obsidianController = ObsidianSyncController()
+    @State private var obsidianSubfolderDraft = ""
 
     private static let feedbackEmail = "hello@balaji.dev"
     private static let feedbackMailtoURL = URL(string: "mailto:hello@balaji.dev?subject=Train%20Free%20Feedback")!
@@ -260,6 +262,90 @@ struct ProfileView: View {
                                 }
                             }
                         }
+                        if let settings {
+                            Section(L10n.obsidianSyncSection) {
+                                LabeledContent(L10n.obsidianVaultFolder) {
+                                    Text(obsidianController.uiState.folderName ?? L10n.obsidianFolderNotSelected)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Button(
+                                    obsidianController.uiState.folderName != nil
+                                        ? L10n.obsidianChangeFolder
+                                        : L10n.obsidianChooseFolder
+                                ) {
+                                    obsidianController.pickFolder()
+                                }
+                                .disabled(obsidianController.busy)
+
+                                if obsidianController.uiState.folderName != nil {
+                                    Toggle(
+                                        L10n.obsidianAutoSync,
+                                        isOn: Binding(
+                                            get: { settings.obsidianSyncEnabled },
+                                            set: { enabled in
+                                                obsidianController.state.setEnabled(enabled: enabled)
+                                            }
+                                        )
+                                    )
+                                    .disabled(obsidianController.busy)
+
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        Text(L10n.obsidianSubfolderLabel)
+                                            .font(.footnote)
+                                            .foregroundStyle(.secondary)
+                                        HStack {
+                                            TextField(L10n.obsidianSubfolderPlaceholder, text: $obsidianSubfolderDraft)
+                                                .textInputAutocapitalization(.never)
+                                                .autocorrectionDisabled()
+                                                .disabled(obsidianController.busy)
+                                            if obsidianSubfolderDraft.trimmingCharacters(in: .whitespacesAndNewlines) != settings.obsidianSubfolderPath {
+                                                Button(L10n.obsidianSaveSubfolder) {
+                                                    obsidianController.state.saveSubfolderPath(rawPath: obsidianSubfolderDraft)
+                                                }
+                                                .disabled(obsidianController.busy)
+                                            }
+                                        }
+                                    }
+
+                                    let activeError = obsidianController.uiState.error ?? settings.obsidianLastError
+                                    if let progress = obsidianController.uiState.backfillProgress {
+                                        Text(L10n.obsidianSyncingProgress(Int(progress.completed), Int(progress.total)))
+                                            .font(.footnote)
+                                            .foregroundStyle(.secondary)
+                                    } else if obsidianController.busy {
+                                        Text(L10n.obsidianSyncing)
+                                            .font(.footnote)
+                                            .foregroundStyle(.secondary)
+                                    } else if let error = activeError {
+                                        Text(L10n.obsidianErrorLabel(error))
+                                            .font(.footnote)
+                                            .foregroundStyle(.red)
+                                    } else if let syncedAt = settings.obsidianLastSyncedAt?.int64Value {
+                                        Text(L10n.obsidianLastSynced(GoogleDriveBackupController.formatTimestamp(syncedAt)))
+                                            .font(.footnote)
+                                            .foregroundStyle(.secondary)
+                                    }
+
+                                    Button(L10n.obsidianSyncPastWorkouts) {
+                                        obsidianController.state.syncPastWorkouts()
+                                    }
+                                    .disabled(obsidianController.busy)
+
+                                    Button(L10n.obsidianDisconnect, role: .destructive) {
+                                        obsidianController.state.disconnect()
+                                    }
+                                    .disabled(obsidianController.busy)
+                                } else if settings.obsidianSyncEnabled, let error = settings.obsidianLastError {
+                                    Text(L10n.obsidianErrorLabel(error))
+                                        .font(.footnote)
+                                        .foregroundStyle(.red)
+                                    Button(L10n.obsidianDisconnect, role: .destructive) {
+                                        obsidianController.state.disconnect()
+                                    }
+                                    .disabled(obsidianController.busy)
+                                }
+                            }
+                        }
                         #if DEBUG || ENABLE_TEST_DATA
                         // Test-data tooling for development, gated behind
                         // DEBUG || ENABLE_TEST_DATA (hidden in release builds).
@@ -296,6 +382,7 @@ struct ProfileView: View {
                     .floatingWorkoutMenuClearance()
                     .backupTransferSupport(backupController)
                     .googleDriveBackupSupport(driveController)
+                    .obsidianSyncSupport(obsidianController)
                     .alert(L10n.notificationsDeniedTitle, isPresented: $showNotificationsDeniedAlert) {
                         Button(L10n.openSettings) {
                             if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
@@ -386,7 +473,11 @@ struct ProfileView: View {
         }
         .task {
             for await value in UserSettingsRepository.shared.settings {
+                let pathChanged = settings?.obsidianSubfolderPath != value.obsidianSubfolderPath
                 settings = value
+                if pathChanged || obsidianSubfolderDraft.isEmpty {
+                    obsidianSubfolderDraft = value.obsidianSubfolderPath
+                }
                 if !value.healthSyncWeight {
                     healthSyncImportedCount = nil
                 }
@@ -394,11 +485,15 @@ struct ProfileView: View {
         }
         .task {
             try? await HealthSyncManager.shared.reconcilePermissions()
+            try? await ObsidianSyncManager.shared.reconcileFolderAccess()
+            obsidianController.refreshFolder()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 Task {
                     try? await HealthSyncManager.shared.reconcilePermissions()
+                    try? await ObsidianSyncManager.shared.reconcileFolderAccess()
+                    obsidianController.refreshFolder()
                 }
             }
         }
