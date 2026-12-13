@@ -3,9 +3,9 @@ import SharedUI
 import UniformTypeIdentifiers
 
 @Observable
-final class ObsidianSyncController {
-    let state = ObsidianSyncState()
-    var uiState = ObsidianSyncUiState(
+final class MarkdownSyncController {
+    let state = MarkdownSyncState()
+    var uiState = MarkdownSyncUiState(
         folderName: nil,
         working: false,
         backfillProgress: nil,
@@ -27,8 +27,8 @@ final class ObsidianSyncController {
     }
 }
 
-private struct ObsidianSyncModifier: ViewModifier {
-    @Bindable var controller: ObsidianSyncController
+private struct MarkdownSyncModifier: ViewModifier {
+    @Bindable var controller: MarkdownSyncController
 
     func body(content: Content) -> some View {
         content
@@ -38,7 +38,7 @@ private struct ObsidianSyncModifier: ViewModifier {
                 }
             }
             .task {
-                for await value in ObsidianSyncManager.shared.isSyncing {
+                for await value in MarkdownSyncManager.shared.isSyncing {
                     controller.managerSyncing = value.boolValue
                 }
             }
@@ -48,7 +48,7 @@ private struct ObsidianSyncModifier: ViewModifier {
             ) { result in
                 switch result {
                 case .success(let url):
-                    let ok = IosObsidianVaultProvider.shared.savePickedFolder(url: url)
+                    let ok = IosMarkdownFolderProvider.shared.savePickedFolder(url: url)
                     controller.state.onFolderPicked(success: ok)
                 case .failure:
                     controller.state.onFolderPicked(success: false)
@@ -57,7 +57,7 @@ private struct ObsidianSyncModifier: ViewModifier {
             .background {
                 Color.clear
                     .alert(
-                        L10n.obsidianErrorTitle,
+                        L10n.markdownErrorTitle,
                         isPresented: Binding(
                             get: { controller.uiState.error != nil },
                             set: { if !$0 { controller.state.dismissError() } }
@@ -68,7 +68,7 @@ private struct ObsidianSyncModifier: ViewModifier {
                         }
                     } message: {
                         if let error = controller.uiState.error {
-                            Text(L10n.obsidianErrorLabel(error))
+                            Text(L10n.markdownErrorLabel(error))
                         }
                     }
             }
@@ -87,7 +87,7 @@ private struct ObsidianSyncModifier: ViewModifier {
                     } message: {
                         if let notice = controller.uiState.notice {
                             let count = Int(controller.uiState.lastBackfillCount?.intValue ?? 0)
-                            Text(L10n.obsidianNoticeLabel(notice, count))
+                            Text(L10n.markdownNoticeLabel(notice, count))
                         }
                     }
             }
@@ -95,7 +95,7 @@ private struct ObsidianSyncModifier: ViewModifier {
 }
 
 extension View {
-    func obsidianSyncSupport(_ controller: ObsidianSyncController) -> some View {
-        modifier(ObsidianSyncModifier(controller: controller))
+    func markdownSyncSupport(_ controller: MarkdownSyncController) -> some View {
+        modifier(MarkdownSyncModifier(controller: controller))
     }
 }

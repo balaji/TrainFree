@@ -1,4 +1,4 @@
-package dev.balaji.moonrose.trainfree.obsidian
+package dev.balaji.moonrose.trainfree.markdown
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,7 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal actual fun rememberObsidianFolderPicker(
+internal actual fun rememberMarkdownFolderPicker(
     onPicked: (Boolean) -> Unit,
 ): () -> Unit {
     val context = LocalContext.current.applicationContext
@@ -25,7 +25,7 @@ internal actual fun rememberObsidianFolderPicker(
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
-                AndroidObsidianVaultProvider.persistPickedTreeUri(context, uri)
+                AndroidMarkdownFolderProvider.persistPickedTreeUri(context, uri)
             }
             latestOnPicked(ok)
         }

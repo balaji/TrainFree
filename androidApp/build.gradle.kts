@@ -26,7 +26,6 @@ dependencies {
 android {
     namespace = "dev.balaji.moonrose.trainfree"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
-    val enableTestDataOverride = providers.gradleProperty("enableTestData").orNull?.toBooleanStrictOrNull()
     val keystoreProperties = Properties().apply {
         providers.fileContents(rootProject.layout.projectDirectory.file("keystore.properties"))
             .asText
@@ -79,7 +78,8 @@ android {
     }
     buildTypes {
         getByName("debug") {
-            buildConfigField("boolean", "ENABLE_TEST_DATA", "${enableTestDataOverride ?: true}")
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
         }
         getByName("release") {
             if (hasReleaseSigning) {
@@ -94,7 +94,6 @@ android {
             ndk {
                 debugSymbolLevel = "SYMBOL_TABLE"
             }
-            buildConfigField("boolean", "ENABLE_TEST_DATA", "${enableTestDataOverride ?: false}")
         }
     }
     compileOptions {

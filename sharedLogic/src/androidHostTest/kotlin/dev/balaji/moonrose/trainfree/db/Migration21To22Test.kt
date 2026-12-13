@@ -46,11 +46,11 @@ class Migration21To22Test {
         val delegate = method.invoke(AppDatabase_Impl()) as RoomOpenDelegate
 
         assertEquals(22, delegate.version)
-        assertEquals("c51592647b0e3e6f29f5fefc097c30fa", delegate.identityHash)
+        assertEquals("977aa9009a46da3af60525b7c2b9d9bd", delegate.identityHash)
     }
 
     @Test
-    fun migration21To22CreatesObsidianSyncRecordsTable() {
+    fun migration21To22CreatesMarkdownSyncRecordsTable() {
         val connection = RecordingSQLiteConnection()
         assertEquals(21, MIGRATION_21_22.startVersion)
         assertEquals(22, MIGRATION_21_22.endVersion)
@@ -58,7 +58,7 @@ class Migration21To22Test {
         MIGRATION_21_22.migrate(connection)
 
         assertEquals(1, connection.executedSql.size)
-        assertTrue(connection.executedSql[0].contains("CREATE TABLE IF NOT EXISTS `obsidian_sync_records`"))
+        assertTrue(connection.executedSql[0].contains("CREATE TABLE IF NOT EXISTS `markdown_sync_records`"))
         assertTrue(connection.executedSql[0].contains("REFERENCES `workout_sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE"))
     }
 }

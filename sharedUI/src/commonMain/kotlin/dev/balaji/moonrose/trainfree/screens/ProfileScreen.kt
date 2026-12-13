@@ -200,8 +200,8 @@ private fun ProfileDetails(profile: Profile, onEdit: () -> Unit) {
         }
         ToolsSection(profile = profile)
         SettingsSection()
+        BackupsSection()
         HealthSyncSection()
-        ObsidianSyncSection()
         if (LocalShowDeveloperTools.current) {
             DeveloperSection()
         }
@@ -269,10 +269,6 @@ private fun SettingsSection() {
     AppFontSizeRow(current.appFontSize) { size ->
         scope.launch { UserSettingsRepository.setAppFontSize(size) }
     }
-    HorizontalDivider()
-    BackupControls()
-    HorizontalDivider()
-    GoogleDriveBackupControls(settings = current)
     if (showNotificationsDeniedHint) {
         val openNotificationSettings = rememberNotificationSettingsOpener()
         AlertDialog(
@@ -292,6 +288,23 @@ private fun SettingsSection() {
             },
         )
     }
+}
+
+@Composable
+private fun BackupsSection() {
+    val settings by UserSettingsRepository.settings.collectAsState(initial = null)
+    val current = settings ?: return
+
+    Text(
+        stringResource(Res.string.backup_section),
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 24.dp, bottom = 4.dp),
+    )
+    BackupControls()
+    GoogleDriveBackupControls(settings = current)
+    HorizontalDivider()
+    MarkdownSyncControls(settings = current)
 }
 
 @Composable
@@ -577,9 +590,9 @@ private fun BackupControls() {
 
 /**
  * Test-data tooling for development, gated behind [LocalShowDeveloperTools]
- * (`BuildConfig.ENABLE_TEST_DATA` on Android: on in debug builds, hidden in
- * release builds). Generated rows carry the test_data flag so Delete only
- * ever removes what Generate created.
+ * (`BuildConfig.DEBUG` on Android: on in debug builds, hidden in release
+ * builds). Generated rows carry the test_data flag so Delete only ever
+ * removes what Generate created.
  */
 @Composable
 private fun DeveloperSection() {

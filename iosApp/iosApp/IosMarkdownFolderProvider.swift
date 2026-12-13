@@ -1,12 +1,12 @@
 import Foundation
 import SharedUI
 
-/// Security-scoped folder bookmark implementation of `ObsidianVaultProvider` for iOS.
-final class IosObsidianVaultProvider: NSObject, ObsidianVaultProvider {
-    static let shared = IosObsidianVaultProvider()
+/// Security-scoped folder bookmark implementation of `MarkdownFolderProvider` for iOS.
+final class IosMarkdownFolderProvider: NSObject, MarkdownFolderProvider {
+    static let shared = IosMarkdownFolderProvider()
 
-    private let bookmarkKey = "obsidian_vault_bookmark"
-    private let folderNameKey = "obsidian_vault_folder_name"
+    private let bookmarkKey = "markdown_folder_bookmark"
+    private let folderNameKey = "markdown_folder_name"
 
     private override init() {
         super.init()
@@ -28,7 +28,7 @@ final class IosObsidianVaultProvider: NSObject, ObsidianVaultProvider {
             let defaults = UserDefaults.standard
             defaults.set(bookmark, forKey: bookmarkKey)
             let folderName = url.lastPathComponent.trimmingCharacters(in: .whitespacesAndNewlines)
-            defaults.set(folderName.isEmpty ? "Obsidian" : folderName, forKey: folderNameKey)
+            defaults.set(folderName.isEmpty ? "Markdown" : folderName, forKey: folderNameKey)
             return true
         } catch {
             return false
@@ -51,40 +51,31 @@ final class IosObsidianVaultProvider: NSObject, ObsidianVaultProvider {
     }
 
     func writeMarkdownFile(
-        subfolderSegments: [String],
         fileName: String,
         content: String
-    ) async throws -> ObsidianWriteResult {
+    ) async throws -> MarkdownWriteResult {
         guard let rootURL = resolveBookmarkURL(refreshIfStale: true) else {
-            return ObsidianWriteFailure(kind: .permissionDenied)
+            return MarkdownWriteFailure(kind: .permissionDenied)
         }
 
         let accessing = rootURL.startAccessingSecurityScopedResource()
         guard accessing else {
-            return ObsidianWriteFailure(kind: .permissionDenied)
+            return MarkdownWriteFailure(kind: .permissionDenied)
         }
         defer { rootURL.stopAccessingSecurityScopedResource() }
 
         do {
-            var targetDir = rootURL
-            for segment in subfolderSegments {
-                targetDir = targetDir.appendingPathComponent(segment, isDirectory: true)
-            }
-            try FileManager.default.createDirectory(
-                at: targetDir,
-                withIntermediateDirectories: true
-            )
-            let fileURL = targetDir.appendingPathComponent(fileName, isDirectory: false)
+            let fileURL = rootURL.appendingPathComponent(fileName, isDirectory: false)
             try content.write(to: fileURL, atomically: true, encoding: .utf8)
-            return ObsidianWriteSuccess(syncedAtMillis: Int64(Date().timeIntervalSince1970 * 1000.0))
+            return MarkdownWriteSuccess(syncedAtMillis: Int64(Date().timeIntervalSince1970 * 1000.0))
         } catch let error as NSError {
             if error.domain == NSCocoaErrorDomain &&
                 (error.code == NSFileWriteNoPermissionError || error.code == NSFileReadNoPermissionError) {
-                return ObsidianWriteFailure(kind: .permissionDenied)
+                return MarkdownWriteFailure(kind: .permissionDenied)
             }
-            return ObsidianWriteFailure(kind: .ioError)
+            return MarkdownWriteFailure(kind: .ioError)
         } catch {
-            return ObsidianWriteFailure(kind: .ioError)
+            return MarkdownWriteFailure(kind: .ioError)
         }
     }
 

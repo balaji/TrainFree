@@ -672,16 +672,16 @@ interface JournalEntryDao {
 }
 
 @Dao
-interface ObsidianSyncRecordDao {
-    @Query("SELECT * FROM obsidian_sync_records WHERE session_id = :sessionId")
-    suspend fun findBySessionId(sessionId: Long): ObsidianSyncRecordEntity?
+interface MarkdownSyncRecordDao {
+    @Query("SELECT * FROM markdown_sync_records WHERE session_id = :sessionId")
+    suspend fun findBySessionId(sessionId: Long): MarkdownSyncRecordEntity?
 
-    @Query("SELECT * FROM obsidian_sync_records")
-    suspend fun getAll(): List<ObsidianSyncRecordEntity>
+    @Query("SELECT * FROM markdown_sync_records")
+    suspend fun getAll(): List<MarkdownSyncRecordEntity>
 
     @Upsert
-    suspend fun upsert(record: ObsidianSyncRecordEntity)
+    suspend fun upsert(record: MarkdownSyncRecordEntity)
 
-    @Query("DELETE FROM obsidian_sync_records")
+    @Query("DELETE FROM markdown_sync_records")
     suspend fun deleteAll()
 }

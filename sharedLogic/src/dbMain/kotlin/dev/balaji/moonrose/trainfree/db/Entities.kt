@@ -270,17 +270,17 @@ data class WorkoutSessionDetailEntity(
 )
 
 /**
- * Tracks the Obsidian Markdown filename generated for each synced workout
- * session so edits overwrite the same note and same-day collisions keep
- * deterministic filenames. Device-local; never exported in backups.
+ * Tracks the Markdown filename generated for each synced workout session so
+ * edits overwrite the same note and same-day collisions keep deterministic
+ * filenames. Device-local; never exported in backups.
  */
 @Entity(
-    tableName = "obsidian_sync_records",
+    tableName = "markdown_sync_records",
     foreignKeys = [
         ForeignKey(WorkoutSessionEntity::class, ["id"], ["session_id"], onDelete = ForeignKey.CASCADE),
     ],
 )
-data class ObsidianSyncRecordEntity(
+data class MarkdownSyncRecordEntity(
     @PrimaryKey @ColumnInfo(name = "session_id") val sessionId: Long,
     @ColumnInfo(name = "file_name") val fileName: String,
     @ColumnInfo(name = "last_synced_at") val lastSyncedAt: Long,

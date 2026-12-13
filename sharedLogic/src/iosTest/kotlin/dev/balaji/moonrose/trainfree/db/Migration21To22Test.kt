@@ -17,7 +17,7 @@ import platform.Foundation.NSUUID
 /**
  * Reconstructs a real v21 database from the exported schema SQL, runs
  * [MIGRATION_21_22] with destructive fallback disabled, and verifies Room's
- * schema validation, `obsidian_sync_records` read/write, and cascade delete.
+ * schema validation, `markdown_sync_records` read/write, and cascade delete.
  */
 class Migration21To22Test {
     private val dbPath = NSTemporaryDirectory() + "migration-21-22-${NSUUID().UUIDString}.db"
@@ -34,7 +34,7 @@ class Migration21To22Test {
     }
 
     @Test
-    fun migratesV21DatabaseToV22PreservesSessionsAndSupportsObsidianRecords() {
+    fun migratesV21DatabaseToV22PreservesSessionsAndSupportsMarkdownRecords() {
         seedV21Database()
 
         val db = Room.databaseBuilder<AppDatabase>(name = dbPath)
@@ -48,20 +48,20 @@ class Migration21To22Test {
                 val existingSession = db.workoutSessionDao().findById(100L)
                 assertEquals("Push Day", existingSession?.title)
 
-                db.obsidianSyncRecordDao().upsert(
-                    ObsidianSyncRecordEntity(
+                db.markdownSyncRecordDao().upsert(
+                    MarkdownSyncRecordEntity(
                         sessionId = 100L,
                         fileName = "2026-12-12 - Push Day.md",
                         lastSyncedAt = 5_000L,
                     ),
                 )
-                val inserted = db.obsidianSyncRecordDao().findBySessionId(100L)
+                val inserted = db.markdownSyncRecordDao().findBySessionId(100L)
                 assertEquals("2026-12-12 - Push Day.md", inserted?.fileName)
                 assertEquals(5_000L, inserted?.lastSyncedAt)
 
-                // Deleting the parent session must cascade to obsidian_sync_records.
+                // Deleting the parent session must cascade to markdown_sync_records.
                 db.workoutSessionDao().delete(100L)
-                assertNull(db.obsidianSyncRecordDao().findBySessionId(100L))
+                assertNull(db.markdownSyncRecordDao().findBySessionId(100L))
             }
         } finally {
             db.close()

@@ -409,7 +409,7 @@ object WorkoutSessionRepository {
         AppDb.db.workoutSessionDao().setCompletedAt(sessionId, now, now)
         HealthSyncManager.onWorkoutFinished(sessionId)
         GoogleDriveBackupManager.onWorkoutOrJournalChanged()
-        ObsidianSyncManager.onWorkoutSaved(sessionId)
+        MarkdownSyncManager.onWorkoutSaved(sessionId)
         val session = AppDb.db.workoutSessionDao().findById(sessionId)
         if (session != null && keptDetails.isNotEmpty()) {
             val routineName = session.routineId?.let { AppDb.db.routineDao().findById(it)?.name }
@@ -493,7 +493,7 @@ object WorkoutSessionRepository {
         AppDb.db.workoutSessionDao().updateTitle(sessionId, resolved, nowMillis())
         GoogleDriveBackupManager.onWorkoutOrJournalChanged()
         if (session.completedAt != null) {
-            ObsidianSyncManager.onWorkoutSaved(sessionId)
+            MarkdownSyncManager.onWorkoutSaved(sessionId)
         }
     }
 }

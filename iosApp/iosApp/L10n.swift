@@ -723,7 +723,7 @@ enum L10n {
     }
 
     // MARK: - Backup & restore
-    static let backupSection = String(localized: "backup_section", defaultValue: "Backup")
+    static let backupSection = String(localized: "backup_section", defaultValue: "Backups")
     static let exportBackup = String(localized: "export_backup", defaultValue: "Export backup")
     static let importBackup = String(localized: "import_backup", defaultValue: "Import backup")
     static let restoreFromBackup = String(localized: "restore_from_backup", defaultValue: "Restore from backup")
@@ -812,52 +812,47 @@ enum L10n {
         }
     }
 
-    // MARK: - Obsidian workout sync
-    static let obsidianSyncSection = String(localized: "obsidian_sync_section", defaultValue: "Obsidian sync")
-    static let obsidianVaultFolder = String(localized: "obsidian_vault_folder", defaultValue: "Vault folder")
-    static let obsidianFolderNotSelected = String(localized: "obsidian_folder_not_selected", defaultValue: "Not selected")
-    static let obsidianChooseFolder = String(localized: "obsidian_choose_folder", defaultValue: "Choose folder")
-    static let obsidianChangeFolder = String(localized: "obsidian_change_folder", defaultValue: "Change")
-    static let obsidianAutoSync = String(localized: "obsidian_auto_sync", defaultValue: "Auto-sync completed workouts")
-    static let obsidianSubfolderLabel = String(localized: "obsidian_subfolder_label", defaultValue: "Subfolder path (optional)")
-    static let obsidianSubfolderPlaceholder = String(localized: "obsidian_subfolder_placeholder", defaultValue: "e.g. Fitness/Workouts")
-    static let obsidianSaveSubfolder = String(localized: "obsidian_save_subfolder", defaultValue: "Save path")
-    static let obsidianSyncing = String(localized: "obsidian_syncing", defaultValue: "Syncing to Obsidian…")
-    static func obsidianSyncingProgress(_ completed: Int, _ total: Int) -> String {
-        String(localized: "obsidian_syncing_progress", defaultValue: "Syncing workouts (\(completed) of \(total))…")
+    // MARK: - Markdown workout sync
+    static let markdownSyncSection = String(localized: "markdown_sync_section", defaultValue: "Markdown sync")
+    static let markdownSyncFolder = String(localized: "markdown_sync_folder", defaultValue: "Sync folder")
+    static let markdownFolderNotSelected = String(localized: "markdown_folder_not_selected", defaultValue: "Not selected")
+    static let markdownChooseFolder = String(localized: "markdown_choose_folder", defaultValue: "Choose folder")
+    static let markdownChangeFolder = String(localized: "markdown_change_folder", defaultValue: "Change")
+    static let markdownAutoSync = String(localized: "markdown_auto_sync", defaultValue: "Auto-sync completed workouts")
+    static let markdownSyncing = String(localized: "markdown_syncing", defaultValue: "Syncing Markdown files…")
+    static func markdownSyncingProgress(_ completed: Int, _ total: Int) -> String {
+        String(localized: "markdown_syncing_progress", defaultValue: "Syncing workouts (\(completed) of \(total))…")
     }
-    static func obsidianLastSynced(_ timestamp: String) -> String {
-        String(localized: "obsidian_last_synced", defaultValue: "Last synced \(timestamp)")
+    static func markdownLastSynced(_ timestamp: String) -> String {
+        String(localized: "markdown_last_synced", defaultValue: "Last synced \(timestamp)")
     }
-    static let obsidianSyncPastWorkouts = String(localized: "obsidian_sync_past_workouts", defaultValue: "Sync past workouts")
-    static let obsidianDisconnect = String(localized: "obsidian_disconnect", defaultValue: "Disconnect")
-    static let obsidianErrorTitle = String(localized: "obsidian_error_title", defaultValue: "Obsidian sync error")
-    static let obsidianErrorFolderNotSelected = String(localized: "obsidian_error_folder_not_selected", defaultValue: "Select an Obsidian vault folder first.")
-    static let obsidianErrorPermissionDenied = String(localized: "obsidian_error_permission_denied", defaultValue: "Folder access was lost or denied. Choose your Obsidian vault folder again.")
-    static let obsidianErrorInvalidPath = String(localized: "obsidian_error_invalid_path", defaultValue: "Subfolder path cannot contain \".\", \"..\", or invalid characters like : * ? \" < > |.")
-    static let obsidianErrorIo = String(localized: "obsidian_error_io", defaultValue: "Could not write workout note to the selected folder.")
-    static let obsidianNoticeFolderConnected = String(localized: "obsidian_notice_folder_connected", defaultValue: "Obsidian vault folder connected.")
-    static let obsidianNoticeSubfolderSaved = String(localized: "obsidian_notice_subfolder_saved", defaultValue: "Obsidian subfolder path saved.")
-    static func obsidianNoticeBackfillComplete(_ count: Int) -> String {
-        String(localized: "obsidian_notice_backfill_complete", defaultValue: "Synced \(count) completed workouts to Obsidian.")
+    static let markdownSyncPastWorkouts = String(localized: "markdown_sync_past_workouts", defaultValue: "Sync workouts")
+    static let markdownSyncHelpLabel = String(localized: "markdown_sync_help_label", defaultValue: "About Markdown sync")
+    static let markdownSyncHelpTooltip = String(localized: "markdown_sync_help_tooltip", defaultValue: "Save workouts as Markdown files to a folder you choose — great for viewing and organizing them in apps like Obsidian or Logseq.")
+    static let markdownDisconnect = String(localized: "markdown_disconnect", defaultValue: "Disconnect")
+    static let markdownErrorTitle = String(localized: "markdown_error_title", defaultValue: "Markdown sync error")
+    static let markdownErrorFolderNotSelected = String(localized: "markdown_error_folder_not_selected", defaultValue: "Select a sync folder first.")
+    static let markdownErrorPermissionDenied = String(localized: "markdown_error_permission_denied", defaultValue: "Folder access was lost or denied. Choose your sync folder again.")
+    static let markdownErrorIo = String(localized: "markdown_error_io", defaultValue: "Could not write workout note to the selected folder.")
+    static let markdownNoticeFolderConnected = String(localized: "markdown_notice_folder_connected", defaultValue: "Sync folder connected.")
+    static func markdownNoticeBackfillComplete(_ count: Int) -> String {
+        String(localized: "markdown_notice_backfill_complete", defaultValue: "Synced \(count) completed workouts.")
     }
-    static let obsidianNoticeBackfillEmpty = String(localized: "obsidian_notice_backfill_empty", defaultValue: "No completed workouts to sync yet.")
+    static let markdownNoticeBackfillEmpty = String(localized: "markdown_notice_backfill_empty", defaultValue: "No completed workouts to sync yet.")
 
-    static func obsidianErrorLabel(_ error: ObsidianErrorKind) -> String {
+    static func markdownErrorLabel(_ error: MarkdownSyncErrorKind) -> String {
         switch error {
-        case .folderNotSelected: return obsidianErrorFolderNotSelected
-        case .permissionDenied: return obsidianErrorPermissionDenied
-        case .invalidPath: return obsidianErrorInvalidPath
-        case .ioError: return obsidianErrorIo
+        case .folderNotSelected: return markdownErrorFolderNotSelected
+        case .permissionDenied: return markdownErrorPermissionDenied
+        case .ioError: return markdownErrorIo
         }
     }
 
-    static func obsidianNoticeLabel(_ notice: ObsidianSyncNotice, _ count: Int) -> String {
+    static func markdownNoticeLabel(_ notice: MarkdownSyncNotice, _ count: Int) -> String {
         switch notice {
-        case .folderConnected: return obsidianNoticeFolderConnected
-        case .subfolderSaved: return obsidianNoticeSubfolderSaved
-        case .backfillComplete: return obsidianNoticeBackfillComplete(count)
-        case .backfillEmpty: return obsidianNoticeBackfillEmpty
+        case .folderConnected: return markdownNoticeFolderConnected
+        case .backfillComplete: return markdownNoticeBackfillComplete(count)
+        case .backfillEmpty: return markdownNoticeBackfillEmpty
         }
     }
 }

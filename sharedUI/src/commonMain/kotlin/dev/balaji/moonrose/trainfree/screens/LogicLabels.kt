@@ -11,7 +11,7 @@ import dev.balaji.moonrose.trainfree.db.BackupNotice
 import dev.balaji.moonrose.trainfree.db.DriveBackupNotice
 import dev.balaji.moonrose.trainfree.db.MAX_AGE
 import dev.balaji.moonrose.trainfree.db.MIN_AGE
-import dev.balaji.moonrose.trainfree.db.ObsidianSyncNotice
+import dev.balaji.moonrose.trainfree.db.MarkdownSyncNotice
 import dev.balaji.moonrose.trainfree.db.driveSyncTimeParts
 import dev.balaji.moonrose.trainfree.insights.BmiCategory
 import dev.balaji.moonrose.trainfree.insights.BmiClassification
@@ -27,7 +27,7 @@ import dev.balaji.moonrose.trainfree.model.SampleProgram
 import dev.balaji.moonrose.trainfree.model.SampleRoutine
 import dev.balaji.moonrose.trainfree.model.SetType
 import dev.balaji.moonrose.trainfree.model.WeightUnit
-import dev.balaji.moonrose.trainfree.obsidian.ObsidianErrorKind
+import dev.balaji.moonrose.trainfree.markdown.MarkdownSyncErrorKind
 import org.jetbrains.compose.resources.stringResource
 import dev.balaji.moonrose.trainfree.sharedui.resources.*
 
@@ -461,19 +461,17 @@ internal fun aiReportReasonLabel(reasonKey: String): String = stringResource(
 )
 
 @Composable
-internal fun obsidianErrorLabel(error: ObsidianErrorKind): String = stringResource(
+internal fun markdownErrorLabel(error: MarkdownSyncErrorKind): String = stringResource(
     when (error) {
-        ObsidianErrorKind.FOLDER_NOT_SELECTED -> Res.string.obsidian_error_folder_not_selected
-        ObsidianErrorKind.PERMISSION_DENIED -> Res.string.obsidian_error_permission_denied
-        ObsidianErrorKind.INVALID_PATH -> Res.string.obsidian_error_invalid_path
-        ObsidianErrorKind.IO_ERROR -> Res.string.obsidian_error_io
+        MarkdownSyncErrorKind.FOLDER_NOT_SELECTED -> Res.string.markdown_error_folder_not_selected
+        MarkdownSyncErrorKind.PERMISSION_DENIED -> Res.string.markdown_error_permission_denied
+        MarkdownSyncErrorKind.IO_ERROR -> Res.string.markdown_error_io
     },
 )
 
 @Composable
-internal fun obsidianNoticeLabel(notice: ObsidianSyncNotice, syncedCount: Int): String = when (notice) {
-    ObsidianSyncNotice.FOLDER_CONNECTED -> stringResource(Res.string.obsidian_notice_folder_connected)
-    ObsidianSyncNotice.SUBFOLDER_SAVED -> stringResource(Res.string.obsidian_notice_subfolder_saved)
-    ObsidianSyncNotice.BACKFILL_COMPLETE -> stringResource(Res.string.obsidian_notice_backfill_complete, syncedCount)
-    ObsidianSyncNotice.BACKFILL_EMPTY -> stringResource(Res.string.obsidian_notice_backfill_empty)
+internal fun markdownNoticeLabel(notice: MarkdownSyncNotice, syncedCount: Int): String = when (notice) {
+    MarkdownSyncNotice.FOLDER_CONNECTED -> stringResource(Res.string.markdown_notice_folder_connected)
+    MarkdownSyncNotice.BACKFILL_COMPLETE -> stringResource(Res.string.markdown_notice_backfill_complete, syncedCount)
+    MarkdownSyncNotice.BACKFILL_EMPTY -> stringResource(Res.string.markdown_notice_backfill_empty)
 }

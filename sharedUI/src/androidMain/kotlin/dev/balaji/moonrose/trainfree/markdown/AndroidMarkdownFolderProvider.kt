@@ -1,4 +1,4 @@
-package dev.balaji.moonrose.trainfree.obsidian
+package dev.balaji.moonrose.trainfree.markdown
 
 import android.content.Context
 import android.content.Intent
@@ -7,16 +7,16 @@ import android.provider.DocumentsContract
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private const val PREFS_NAME = "obsidian_vault_prefs"
+private const val PREFS_NAME = "markdown_folder_prefs"
 private const val KEY_TREE_URI = "tree_uri"
 private const val KEY_FOLDER_NAME = "folder_name"
 private const val MARKDOWN_MIME_TYPE = "text/markdown"
 
 /**
  * Android Storage Access Framework (`ACTION_OPEN_DOCUMENT_TREE`) implementation
- * of [ObsidianVaultProvider] using built-in [DocumentsContract] APIs.
+ * of [MarkdownFolderProvider] using built-in [DocumentsContract] APIs.
  */
-class AndroidObsidianVaultProvider(context: Context) : ObsidianVaultProvider {
+class AndroidMarkdownFolderProvider(context: Context) : MarkdownFolderProvider {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -48,68 +48,46 @@ class AndroidObsidianVaultProvider(context: Context) : ObsidianVaultProvider {
     }
 
     override suspend fun writeMarkdownFile(
-        subfolderSegments: List<String>,
         fileName: String,
         content: String,
-    ): ObsidianWriteResult = withContext(Dispatchers.IO) {
+    ): MarkdownWriteResult = withContext(Dispatchers.IO) {
         val treeUri = persistedTreeUri()
-            ?: return@withContext ObsidianWriteFailure(ObsidianErrorKind.PERMISSION_DENIED)
+            ?: return@withContext MarkdownWriteFailure(MarkdownSyncErrorKind.PERMISSION_DENIED)
 
         try {
             val resolver = appContext.contentResolver
-            var currentDocId = DocumentsContract.getTreeDocumentId(treeUri)
-
-            for (segment in subfolderSegments) {
-                val existingDirId = findChildDocumentId(
-                    treeUri = treeUri,
-                    parentDocId = currentDocId,
-                    displayName = segment,
-                    wantDirectory = true,
-                )
-                currentDocId = if (existingDirId != null) {
-                    existingDirId
-                } else {
-                    val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, currentDocId)
-                    val createdDirUri = DocumentsContract.createDocument(
-                        resolver,
-                        parentUri,
-                        DocumentsContract.Document.MIME_TYPE_DIR,
-                        segment,
-                    ) ?: return@withContext ObsidianWriteFailure(ObsidianErrorKind.IO_ERROR)
-                    DocumentsContract.getDocumentId(createdDirUri)
-                }
-            }
+            val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
 
             val existingFileId = findChildDocumentId(
                 treeUri = treeUri,
-                parentDocId = currentDocId,
+                parentDocId = rootDocId,
                 displayName = fileName,
                 wantDirectory = false,
             )
             val fileUri = if (existingFileId != null) {
                 DocumentsContract.buildDocumentUriUsingTree(treeUri, existingFileId)
             } else {
-                val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, currentDocId)
+                val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootDocId)
                 DocumentsContract.createDocument(
                     resolver,
                     parentUri,
                     MARKDOWN_MIME_TYPE,
                     fileName,
-                ) ?: return@withContext ObsidianWriteFailure(ObsidianErrorKind.IO_ERROR)
+                ) ?: return@withContext MarkdownWriteFailure(MarkdownSyncErrorKind.IO_ERROR)
             }
 
             // Use "wt" so Android 10+ truncates existing files when overwritten with shorter text.
             val stream = resolver.openOutputStream(fileUri, "wt")
-                ?: return@withContext ObsidianWriteFailure(ObsidianErrorKind.IO_ERROR)
+                ?: return@withContext MarkdownWriteFailure(MarkdownSyncErrorKind.IO_ERROR)
             stream.use { output ->
                 output.write(content.toByteArray(Charsets.UTF_8))
                 output.flush()
             }
-            ObsidianWriteSuccess(syncedAtMillis = System.currentTimeMillis())
+            MarkdownWriteSuccess(syncedAtMillis = System.currentTimeMillis())
         } catch (_: SecurityException) {
-            ObsidianWriteFailure(ObsidianErrorKind.PERMISSION_DENIED)
+            MarkdownWriteFailure(MarkdownSyncErrorKind.PERMISSION_DENIED)
         } catch (_: Throwable) {
-            ObsidianWriteFailure(ObsidianErrorKind.IO_ERROR)
+            MarkdownWriteFailure(MarkdownSyncErrorKind.IO_ERROR)
         }
     }
 
@@ -195,7 +173,7 @@ class AndroidObsidianVaultProvider(context: Context) : ObsidianVaultProvider {
                 ?.substringAfterLast(':')
                 ?.substringAfterLast('/')
                 ?.takeIf { it.isNotBlank() }
-                ?: "Obsidian"
+                ?: "Markdown"
         }
     }
 }

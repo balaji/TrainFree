@@ -20,7 +20,7 @@ import androidx.room.TypeConverters
         BodyMetricEntity::class,
         AiInsightCacheEntity::class,
         JournalEntryEntity::class,
-        ObsidianSyncRecordEntity::class,
+        MarkdownSyncRecordEntity::class,
     ],
     version = 22,
     exportSchema = true,
@@ -40,7 +40,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun bodyMetricDao(): BodyMetricDao
     abstract fun aiInsightCacheDao(): AiInsightCacheDao
     abstract fun journalEntryDao(): JournalEntryDao
-    abstract fun obsidianSyncRecordDao(): ObsidianSyncRecordDao
+    abstract fun markdownSyncRecordDao(): MarkdownSyncRecordDao
 }
 
 // Room's KSP processor generates the per-platform actuals.

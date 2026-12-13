@@ -1,4 +1,4 @@
-package dev.balaji.moonrose.trainfree.obsidian
+package dev.balaji.moonrose.trainfree.markdown
 
 import dev.balaji.moonrose.trainfree.model.ExerciseType
 import dev.balaji.moonrose.trainfree.model.SetField
@@ -6,7 +6,7 @@ import dev.balaji.moonrose.trainfree.model.SetType
 import dev.balaji.moonrose.trainfree.model.WeightUnit
 import dev.balaji.moonrose.trainfree.model.displaySetFields
 
-data class ObsidianSetEntry(
+data class MarkdownSetEntry(
     val setType: SetType,
     val weight: Double?,
     val weightUnit: WeightUnit,
@@ -15,14 +15,14 @@ data class ObsidianSetEntry(
     val distance: Double?,
 )
 
-data class ObsidianExerciseEntry(
+data class MarkdownExerciseEntry(
     val name: String,
     val exerciseType: ExerciseType,
     val bodyPart: String?,
-    val sets: List<ObsidianSetEntry>,
+    val sets: List<MarkdownSetEntry>,
 )
 
-data class ObsidianWorkoutSnapshot(
+data class MarkdownWorkoutSnapshot(
     val sessionId: Long,
     val title: String,
     val performedAtMillis: Long,
@@ -31,42 +31,16 @@ data class ObsidianWorkoutSnapshot(
     val programName: String?,
     val routineName: String?,
     val displayUnit: WeightUnit,
-    val exercises: List<ObsidianExerciseEntry>,
+    val exercises: List<MarkdownExerciseEntry>,
 )
 
-private val INVALID_SUBFOLDER_CHARS = setOf(':', '*', '?', '"', '<', '>', '|')
 private val UNSAFE_FILENAME_CHARS = setOf('/', '\\', ':', '*', '?', '"', '<', '>', '|', '#', '^', '[', ']')
 private const val MAX_TITLE_LENGTH = 80
 
 /**
- * Parses and validates a user-entered relative subfolder path inside the
- * selected vault. Blank input yields an empty list (vault root). Returns
- * `null` if any segment is `.`, `..`, or contains disallowed path characters.
+ * Builds a filesystem- and wikilink-safe `.md` filename for a workout session.
  */
-fun normalizeObsidianSubfolderPath(raw: String): List<String>? {
-    val trimmed = raw.trim()
-    if (trimmed.isEmpty()) return emptyList()
-
-    val segments = trimmed
-        .split('/', '\\')
-        .map { it.trim() }
-        .filter { it.isNotEmpty() }
-
-    if (segments.isEmpty()) return emptyList()
-
-    for (segment in segments) {
-        if (segment == "." || segment == "..") return null
-        if (segment.any { it.code < 0x20 || it.code == 0x7F || it in INVALID_SUBFOLDER_CHARS }) {
-            return null
-        }
-    }
-    return segments
-}
-
-/**
- * Builds a filesystem- and Obsidian-safe `.md` filename for a workout session.
- */
-fun sanitizeObsidianFileName(
+fun sanitizeMarkdownFileName(
     baseTitle: String,
     dateIso: String,
     collisionIndex: Int = 1,
@@ -98,10 +72,10 @@ fun sanitizeObsidianFileName(
 }
 
 /**
- * Formats a completed workout session snapshot as an Obsidian Markdown note
- * with YAML frontmatter and per-exercise set tables.
+ * Formats a completed workout session snapshot as a Markdown note with YAML
+ * frontmatter and per-exercise set tables.
  */
-fun formatObsidianWorkoutMarkdown(snapshot: ObsidianWorkoutSnapshot): String {
+fun formatWorkoutMarkdown(snapshot: MarkdownWorkoutSnapshot): String {
     val durationMinutes = if (snapshot.completedAtMillis > snapshot.performedAtMillis) {
         ((snapshot.completedAtMillis - snapshot.performedAtMillis) / 60_000L).toInt()
     } else {
@@ -166,7 +140,7 @@ fun formatObsidianWorkoutMarkdown(snapshot: ObsidianWorkoutSnapshot): String {
 
 private fun appendExerciseTable(
     out: StringBuilder,
-    exercise: ObsidianExerciseEntry,
+    exercise: MarkdownExerciseEntry,
     displayUnit: WeightUnit,
 ) {
     val fields = exercise.exerciseType.displaySetFields()

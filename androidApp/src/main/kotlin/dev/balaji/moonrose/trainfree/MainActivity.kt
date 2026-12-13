@@ -20,10 +20,10 @@ import dev.balaji.moonrose.trainfree.db.DbContextHolder
 import dev.balaji.moonrose.trainfree.db.DevSeed
 import dev.balaji.moonrose.trainfree.db.GoogleDriveBackupManager
 import dev.balaji.moonrose.trainfree.db.HealthSyncManager
-import dev.balaji.moonrose.trainfree.db.ObsidianSyncManager
+import dev.balaji.moonrose.trainfree.db.MarkdownSyncManager
 import dev.balaji.moonrose.trainfree.db.UserSettingsRepository
 import dev.balaji.moonrose.trainfree.health.AndroidHealthSyncProvider
-import dev.balaji.moonrose.trainfree.obsidian.AndroidObsidianVaultProvider
+import dev.balaji.moonrose.trainfree.markdown.AndroidMarkdownFolderProvider
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -45,12 +45,12 @@ class MainActivity : ComponentActivity() {
         DbContextHolder.appContext = applicationContext
         HealthSyncManager.register(AndroidHealthSyncProvider(applicationContext))
         GoogleDriveBackupManager.register(AndroidGoogleDriveBackupProvider(applicationContext))
-        ObsidianSyncManager.register(AndroidObsidianVaultProvider(applicationContext))
+        MarkdownSyncManager.register(AndroidMarkdownFolderProvider(applicationContext))
         maybeSeedTestData()
 
         setContent {
             App(
-                showDeveloperTools = BuildConfig.ENABLE_TEST_DATA,
+                showDeveloperTools = BuildConfig.DEBUG,
                 appVersion = "v${BuildConfig.VERSION_NAME}",
             )
         }
@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         lifecycleScope.launch {
             HealthSyncManager.reconcilePermissions()
-            ObsidianSyncManager.reconcileFolderAccess()
+            MarkdownSyncManager.reconcileFolderAccess()
         }
     }
 

@@ -503,7 +503,7 @@
     <string name="rename_workout">Rename workout</string>
 
     <!-- Backup & restore -->
-    <string name="backup_section">Backup</string>
+    <string name="backup_section">Backups</string>
     <string name="export_backup">Export backup</string>
     <string name="import_backup">Import backup</string>
     <string name="restore_from_backup">Restore from backup</string>
@@ -544,28 +544,25 @@
     <string name="google_drive_error_quota_exceeded">Your Google Drive storage is full.</string>
     <string name="google_drive_error_unknown">Google Drive sync failed. Please try again.</string>
 
-    <!-- Obsidian workout sync -->
-    <string name="obsidian_sync_section">Obsidian sync</string>
-    <string name="obsidian_vault_folder">Vault folder</string>
-    <string name="obsidian_folder_not_selected">Not selected</string>
-    <string name="obsidian_choose_folder">Choose folder</string>
-    <string name="obsidian_change_folder">Change</string>
-    <string name="obsidian_auto_sync">Auto-sync completed workouts</string>
-    <string name="obsidian_subfolder_label">Subfolder path (optional)</string>
-    <string name="obsidian_subfolder_placeholder">e.g. Fitness/Workouts</string>
-    <string name="obsidian_save_subfolder">Save path</string>
-    <string name="obsidian_syncing">Syncing to Obsidian…</string>
-    <string name="obsidian_syncing_progress">Syncing workouts (%1$d of %2$d)…</string>
-    <string name="obsidian_last_synced">Last synced %1$s</string>
-    <string name="obsidian_sync_past_workouts">Sync past workouts</string>
-    <string name="obsidian_disconnect">Disconnect</string>
-    <string name="obsidian_error_title">Obsidian sync error</string>
-    <string name="obsidian_error_folder_not_selected">Select an Obsidian vault folder first.</string>
-    <string name="obsidian_error_permission_denied">Folder access was lost or denied. Choose your Obsidian vault folder again.</string>
-    <string name="obsidian_error_invalid_path">Subfolder path cannot contain ".", "..", or invalid characters like : * ? " &lt; &gt; |.</string>
-    <string name="obsidian_error_io">Could not write workout note to the selected folder.</string>
-    <string name="obsidian_notice_folder_connected">Obsidian vault folder connected.</string>
-    <string name="obsidian_notice_subfolder_saved">Obsidian subfolder path saved.</string>
-    <string name="obsidian_notice_backfill_complete">Synced %1$d completed workouts to Obsidian.</string>
-    <string name="obsidian_notice_backfill_empty">No completed workouts to sync yet.</string>
+    <!-- Markdown workout sync -->
+    <string name="markdown_sync_section">Markdown sync</string>
+    <string name="markdown_sync_folder">Sync folder</string>
+    <string name="markdown_folder_not_selected">Not selected</string>
+    <string name="markdown_choose_folder">Choose folder</string>
+    <string name="markdown_change_folder">Change</string>
+    <string name="markdown_auto_sync">Auto-sync completed workouts</string>
+    <string name="markdown_syncing">Syncing Markdown files…</string>
+    <string name="markdown_syncing_progress">Syncing workouts (%1$d of %2$d)…</string>
+    <string name="markdown_last_synced">Last synced %1$s</string>
+    <string name="markdown_sync_past_workouts">Sync workouts</string>
+    <string name="markdown_sync_help_label">About Markdown sync</string>
+    <string name="markdown_sync_help_tooltip">Save workouts as Markdown files to a folder you choose — great for viewing and organizing them in apps like Obsidian or Logseq.</string>
+    <string name="markdown_disconnect">Disconnect</string>
+    <string name="markdown_error_title">Markdown sync error</string>
+    <string name="markdown_error_folder_not_selected">Select a sync folder first.</string>
+    <string name="markdown_error_permission_denied">Folder access was lost or denied. Choose your sync folder again.</string>
+    <string name="markdown_error_io">Could not write workout note to the selected folder.</string>
+    <string name="markdown_notice_folder_connected">Sync folder connected.</string>
+    <string name="markdown_notice_backfill_complete">Synced %1$d completed workouts.</string>
+    <string name="markdown_notice_backfill_empty">No completed workouts to sync yet.</string>
 </resources>

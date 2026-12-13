@@ -1,9 +1,9 @@
-package dev.balaji.moonrose.trainfree.obsidian
+package dev.balaji.moonrose.trainfree.markdown
 
 import androidx.compose.runtime.Composable
 
 // Native SwiftUI ProfileView uses `.fileImporter` directly.
 @Composable
-internal actual fun rememberObsidianFolderPicker(
+internal actual fun rememberMarkdownFolderPicker(
     onPicked: (Boolean) -> Unit,
 ): () -> Unit = {}

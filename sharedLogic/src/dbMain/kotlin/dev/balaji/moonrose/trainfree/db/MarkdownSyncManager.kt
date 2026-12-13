@@ -1,18 +1,17 @@
 package dev.balaji.moonrose.trainfree.db
 
+import dev.balaji.moonrose.trainfree.markdown.MarkdownExerciseEntry
+import dev.balaji.moonrose.trainfree.markdown.MarkdownFolderProvider
+import dev.balaji.moonrose.trainfree.markdown.MarkdownSetEntry
+import dev.balaji.moonrose.trainfree.markdown.MarkdownSyncErrorKind
+import dev.balaji.moonrose.trainfree.markdown.MarkdownWorkoutSnapshot
+import dev.balaji.moonrose.trainfree.markdown.MarkdownWriteFailure
+import dev.balaji.moonrose.trainfree.markdown.MarkdownWriteResult
+import dev.balaji.moonrose.trainfree.markdown.MarkdownWriteSuccess
+import dev.balaji.moonrose.trainfree.markdown.formatWorkoutMarkdown
+import dev.balaji.moonrose.trainfree.markdown.sanitizeMarkdownFileName
 import dev.balaji.moonrose.trainfree.model.ExerciseType
 import dev.balaji.moonrose.trainfree.model.UserSettings
-import dev.balaji.moonrose.trainfree.obsidian.ObsidianErrorKind
-import dev.balaji.moonrose.trainfree.obsidian.ObsidianExerciseEntry
-import dev.balaji.moonrose.trainfree.obsidian.ObsidianSetEntry
-import dev.balaji.moonrose.trainfree.obsidian.ObsidianVaultProvider
-import dev.balaji.moonrose.trainfree.obsidian.ObsidianWorkoutSnapshot
-import dev.balaji.moonrose.trainfree.obsidian.ObsidianWriteFailure
-import dev.balaji.moonrose.trainfree.obsidian.ObsidianWriteResult
-import dev.balaji.moonrose.trainfree.obsidian.ObsidianWriteSuccess
-import dev.balaji.moonrose.trainfree.obsidian.formatObsidianWorkoutMarkdown
-import dev.balaji.moonrose.trainfree.obsidian.normalizeObsidianSubfolderPath
-import dev.balaji.moonrose.trainfree.obsidian.sanitizeObsidianFileName
 import kotlin.concurrent.Volatile
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
@@ -31,28 +30,27 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
-/** Persistence seam so [ObsidianSyncEngine] can be unit tested without Room. */
-internal interface ObsidianSyncStore {
+/** Persistence seam so [MarkdownSyncEngine] can be unit tested without Room. */
+internal interface MarkdownSyncStore {
     suspend fun currentSettings(): UserSettings
-    suspend fun loadCompletedSessionSnapshot(sessionId: Long, zone: TimeZone): ObsidianWorkoutSnapshot?
+    suspend fun loadCompletedSessionSnapshot(sessionId: Long, zone: TimeZone): MarkdownWorkoutSnapshot?
     suspend fun completedSessionIds(): List<Long>
-    suspend fun findRecord(sessionId: Long): ObsidianSyncRecordEntity?
+    suspend fun findRecord(sessionId: Long): MarkdownSyncRecordEntity?
     suspend fun allRecordedFileNames(): Set<String>
-    suspend fun upsertRecord(record: ObsidianSyncRecordEntity)
+    suspend fun upsertRecord(record: MarkdownSyncRecordEntity)
     suspend fun setEnabled(enabled: Boolean)
-    suspend fun setSubfolderPath(path: String)
     suspend fun setLastSyncedAt(millis: Long?)
-    suspend fun setLastError(error: ObsidianErrorKind?)
+    suspend fun setLastError(error: MarkdownSyncErrorKind?)
 }
 
-internal class RoomObsidianSyncStore : ObsidianSyncStore {
+internal class RoomMarkdownSyncStore : MarkdownSyncStore {
     override suspend fun currentSettings(): UserSettings = UserSettingsRepository.settings.first()
 
     @OptIn(ExperimentalTime::class)
     override suspend fun loadCompletedSessionSnapshot(
         sessionId: Long,
         zone: TimeZone,
-    ): ObsidianWorkoutSnapshot? {
+    ): MarkdownWorkoutSnapshot? {
         val db = AppDb.db
         val session = db.workoutSessionDao().findById(sessionId) ?: return null
         if (session.testData) return null
@@ -81,12 +79,12 @@ internal class RoomObsidianSyncStore : ObsidianSyncStore {
         val exercises = grouped.map { (exerciseId, rows) ->
             val entity = exercisesById[exerciseId]
             val exerciseType = ExerciseType.fromValue(entity?.exerciseType) ?: ExerciseType.STRENGTH
-            ObsidianExerciseEntry(
+            MarkdownExerciseEntry(
                 name = entity?.name ?: "Exercise #$exerciseId",
                 exerciseType = exerciseType,
                 bodyPart = entity?.bodyPart,
                 sets = rows.map { row ->
-                    ObsidianSetEntry(
+                    MarkdownSetEntry(
                         setType = row.setType,
                         weight = row.actualWeight,
                         weightUnit = row.weightUnit,
@@ -98,7 +96,7 @@ internal class RoomObsidianSyncStore : ObsidianSyncStore {
             )
         }
 
-        return ObsidianWorkoutSnapshot(
+        return MarkdownWorkoutSnapshot(
             sessionId = session.id,
             title = title,
             performedAtMillis = session.performedAt,
@@ -118,42 +116,38 @@ internal class RoomObsidianSyncStore : ObsidianSyncStore {
             .sortedWith(compareBy<WorkoutSessionEntity> { it.performedAt }.thenBy { it.id })
             .map { it.id }
 
-    override suspend fun findRecord(sessionId: Long): ObsidianSyncRecordEntity? =
-        AppDb.db.obsidianSyncRecordDao().findBySessionId(sessionId)
+    override suspend fun findRecord(sessionId: Long): MarkdownSyncRecordEntity? =
+        AppDb.db.markdownSyncRecordDao().findBySessionId(sessionId)
 
     override suspend fun allRecordedFileNames(): Set<String> =
-        AppDb.db.obsidianSyncRecordDao().getAll().mapTo(HashSet()) { it.fileName.lowercase() }
+        AppDb.db.markdownSyncRecordDao().getAll().mapTo(HashSet()) { it.fileName.lowercase() }
 
-    override suspend fun upsertRecord(record: ObsidianSyncRecordEntity) {
-        AppDb.db.obsidianSyncRecordDao().upsert(record)
+    override suspend fun upsertRecord(record: MarkdownSyncRecordEntity) {
+        AppDb.db.markdownSyncRecordDao().upsert(record)
     }
 
     override suspend fun setEnabled(enabled: Boolean) {
-        UserSettingsRepository.setObsidianSyncEnabled(enabled)
-    }
-
-    override suspend fun setSubfolderPath(path: String) {
-        UserSettingsRepository.setObsidianSubfolderPath(path)
+        UserSettingsRepository.setMarkdownSyncEnabled(enabled)
     }
 
     override suspend fun setLastSyncedAt(millis: Long?) {
-        UserSettingsRepository.setObsidianLastSyncedAt(millis)
+        UserSettingsRepository.setMarkdownLastSyncedAt(millis)
     }
 
-    override suspend fun setLastError(error: ObsidianErrorKind?) {
-        UserSettingsRepository.setObsidianLastError(error)
+    override suspend fun setLastError(error: MarkdownSyncErrorKind?) {
+        UserSettingsRepository.setMarkdownLastError(error)
     }
 }
 
-data class ObsidianBackfillResult(
+data class MarkdownBackfillResult(
     val syncedCount: Int,
     val totalCount: Int,
-    val error: ObsidianErrorKind?,
+    val error: MarkdownSyncErrorKind?,
 )
 
-internal class ObsidianSyncEngine(
-    private val store: ObsidianSyncStore,
-    private val providerRef: () -> ObsidianVaultProvider?,
+internal class MarkdownSyncEngine(
+    private val store: MarkdownSyncStore,
+    private val providerRef: () -> MarkdownFolderProvider?,
     private val zoneRef: () -> TimeZone = { TimeZone.currentSystemDefault() },
 ) {
     private val syncMutex = Mutex()
@@ -162,53 +156,39 @@ internal class ObsidianSyncEngine(
 
     suspend fun isFolderConfigured(): Boolean = providerRef()?.isFolderConfigured() ?: false
 
-    suspend fun syncSession(sessionId: Long): ObsidianWriteResult? = syncMutex.withLock {
+    suspend fun syncSession(sessionId: Long): MarkdownWriteResult? = syncMutex.withLock {
         try {
             val settings = store.currentSettings()
-            if (!settings.obsidianSyncEnabled) return@withLock null
+            if (!settings.markdownSyncEnabled) return@withLock null
 
             val provider = providerRef() ?: return@withLock null
             if (!provider.isFolderConfigured()) {
-                store.setLastError(ObsidianErrorKind.PERMISSION_DENIED)
-                return@withLock ObsidianWriteFailure(ObsidianErrorKind.PERMISSION_DENIED)
-            }
-
-            val segments = normalizeObsidianSubfolderPath(settings.obsidianSubfolderPath)
-            if (segments == null) {
-                store.setLastError(ObsidianErrorKind.INVALID_PATH)
-                return@withLock ObsidianWriteFailure(ObsidianErrorKind.INVALID_PATH)
+                store.setLastError(MarkdownSyncErrorKind.PERMISSION_DENIED)
+                return@withLock MarkdownWriteFailure(MarkdownSyncErrorKind.PERMISSION_DENIED)
             }
 
             val usedFileNames = store.allRecordedFileNames().toMutableSet()
             writeSessionLocked(
                 sessionId = sessionId,
                 provider = provider,
-                segments = segments,
                 usedFileNames = usedFileNames,
             )
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: Throwable) {
-            store.setLastError(ObsidianErrorKind.IO_ERROR)
-            ObsidianWriteFailure(ObsidianErrorKind.IO_ERROR)
+            store.setLastError(MarkdownSyncErrorKind.IO_ERROR)
+            MarkdownWriteFailure(MarkdownSyncErrorKind.IO_ERROR)
         }
     }
 
     suspend fun syncAllPastWorkouts(
         onProgress: (completed: Int, total: Int) -> Unit = { _, _ -> },
-    ): ObsidianBackfillResult = syncMutex.withLock {
+    ): MarkdownBackfillResult = syncMutex.withLock {
         try {
             val provider = providerRef()
             if (provider == null || !provider.isFolderConfigured()) {
-                store.setLastError(ObsidianErrorKind.FOLDER_NOT_SELECTED)
-                return@withLock ObsidianBackfillResult(0, 0, ObsidianErrorKind.FOLDER_NOT_SELECTED)
-            }
-
-            val settings = store.currentSettings()
-            val segments = normalizeObsidianSubfolderPath(settings.obsidianSubfolderPath)
-            if (segments == null) {
-                store.setLastError(ObsidianErrorKind.INVALID_PATH)
-                return@withLock ObsidianBackfillResult(0, 0, ObsidianErrorKind.INVALID_PATH)
+                store.setLastError(MarkdownSyncErrorKind.FOLDER_NOT_SELECTED)
+                return@withLock MarkdownBackfillResult(0, 0, MarkdownSyncErrorKind.FOLDER_NOT_SELECTED)
             }
 
             val sessionIds = store.completedSessionIds()
@@ -216,24 +196,22 @@ internal class ObsidianSyncEngine(
             val total = sessionIds.size
             var syncedCount = 0
             var processed = 0
-            var fatalError: ObsidianErrorKind? = null
+            var fatalError: MarkdownSyncErrorKind? = null
 
             for (sessionId in sessionIds) {
                 val result = writeSessionLocked(
                     sessionId = sessionId,
                     provider = provider,
-                    segments = segments,
                     usedFileNames = usedFileNames,
                     updateLastErrorOnSuccess = false,
                 )
                 processed++
                 when (result) {
-                    is ObsidianWriteSuccess -> syncedCount++
-                    is ObsidianWriteFailure -> {
+                    is MarkdownWriteSuccess -> syncedCount++
+                    is MarkdownWriteFailure -> {
                         fatalError = result.kind
-                        if (result.kind == ObsidianErrorKind.PERMISSION_DENIED ||
-                            result.kind == ObsidianErrorKind.FOLDER_NOT_SELECTED ||
-                            result.kind == ObsidianErrorKind.INVALID_PATH
+                        if (result.kind == MarkdownSyncErrorKind.PERMISSION_DENIED ||
+                            result.kind == MarkdownSyncErrorKind.FOLDER_NOT_SELECTED
                         ) {
                             onProgress(processed, total)
                             break
@@ -249,35 +227,21 @@ internal class ObsidianSyncEngine(
             } else {
                 store.setLastError(null)
             }
-            ObsidianBackfillResult(syncedCount = syncedCount, totalCount = total, error = fatalError)
+            MarkdownBackfillResult(syncedCount = syncedCount, totalCount = total, error = fatalError)
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: Throwable) {
-            store.setLastError(ObsidianErrorKind.IO_ERROR)
-            ObsidianBackfillResult(0, 0, ObsidianErrorKind.IO_ERROR)
+            store.setLastError(MarkdownSyncErrorKind.IO_ERROR)
+            MarkdownBackfillResult(0, 0, MarkdownSyncErrorKind.IO_ERROR)
         }
     }
 
-    suspend fun saveSubfolderPath(raw: String): ObsidianErrorKind? = syncMutex.withLock {
-        val segments = normalizeObsidianSubfolderPath(raw)
-        if (segments == null) {
-            store.setLastError(ObsidianErrorKind.INVALID_PATH)
-            return@withLock ObsidianErrorKind.INVALID_PATH
-        }
-        val normalized = segments.joinToString("/")
-        store.setSubfolderPath(normalized)
-        if (store.currentSettings().obsidianLastError == ObsidianErrorKind.INVALID_PATH) {
-            store.setLastError(null)
-        }
-        null
-    }
-
-    suspend fun setEnabled(enabled: Boolean): ObsidianErrorKind? = syncMutex.withLock {
+    suspend fun setEnabled(enabled: Boolean): MarkdownSyncErrorKind? = syncMutex.withLock {
         if (enabled) {
             val provider = providerRef()
             if (provider == null || !provider.isFolderConfigured()) {
-                store.setLastError(ObsidianErrorKind.FOLDER_NOT_SELECTED)
-                return@withLock ObsidianErrorKind.FOLDER_NOT_SELECTED
+                store.setLastError(MarkdownSyncErrorKind.FOLDER_NOT_SELECTED)
+                return@withLock MarkdownSyncErrorKind.FOLDER_NOT_SELECTED
             }
         }
         store.setEnabled(enabled)
@@ -295,12 +259,12 @@ internal class ObsidianSyncEngine(
     suspend fun reconcileFolderAccess() {
         try {
             val settings = store.currentSettings()
-            if (!settings.obsidianSyncEnabled) return
+            if (!settings.markdownSyncEnabled) return
             val provider = providerRef() ?: return
             if (!provider.isFolderConfigured()) {
-                store.setLastError(ObsidianErrorKind.PERMISSION_DENIED)
-            } else if (settings.obsidianLastError == ObsidianErrorKind.PERMISSION_DENIED ||
-                settings.obsidianLastError == ObsidianErrorKind.FOLDER_NOT_SELECTED
+                store.setLastError(MarkdownSyncErrorKind.PERMISSION_DENIED)
+            } else if (settings.markdownLastError == MarkdownSyncErrorKind.PERMISSION_DENIED ||
+                settings.markdownLastError == MarkdownSyncErrorKind.FOLDER_NOT_SELECTED
             ) {
                 store.setLastError(null)
             }
@@ -313,21 +277,20 @@ internal class ObsidianSyncEngine(
 
     private suspend fun writeSessionLocked(
         sessionId: Long,
-        provider: ObsidianVaultProvider,
-        segments: List<String>,
+        provider: MarkdownFolderProvider,
         usedFileNames: MutableSet<String>,
         updateLastErrorOnSuccess: Boolean = true,
-    ): ObsidianWriteResult? {
+    ): MarkdownWriteResult? {
         val snapshot = store.loadCompletedSessionSnapshot(sessionId, zoneRef()) ?: return null
         val existingRecord = store.findRecord(sessionId)
         val fileName = existingRecord?.fileName ?: pickUniqueFileName(snapshot, usedFileNames)
-        val markdown = formatObsidianWorkoutMarkdown(snapshot)
+        val markdown = formatWorkoutMarkdown(snapshot)
 
-        return when (val result = provider.writeMarkdownFile(segments, fileName, markdown)) {
-            is ObsidianWriteSuccess -> {
+        return when (val result = provider.writeMarkdownFile(fileName, markdown)) {
+            is MarkdownWriteSuccess -> {
                 usedFileNames.add(fileName.lowercase())
                 store.upsertRecord(
-                    ObsidianSyncRecordEntity(
+                    MarkdownSyncRecordEntity(
                         sessionId = sessionId,
                         fileName = fileName,
                         lastSyncedAt = result.syncedAtMillis,
@@ -339,7 +302,7 @@ internal class ObsidianSyncEngine(
                 }
                 result
             }
-            is ObsidianWriteFailure -> {
+            is MarkdownWriteFailure -> {
                 store.setLastError(result.kind)
                 result
             }
@@ -347,12 +310,12 @@ internal class ObsidianSyncEngine(
     }
 
     private fun pickUniqueFileName(
-        snapshot: ObsidianWorkoutSnapshot,
+        snapshot: MarkdownWorkoutSnapshot,
         usedFileNames: Set<String>,
     ): String {
         var index = 1
         while (true) {
-            val candidate = sanitizeObsidianFileName(snapshot.title, snapshot.dateIso, index)
+            val candidate = sanitizeMarkdownFileName(snapshot.title, snapshot.dateIso, index)
             if (candidate.lowercase() !in usedFileNames) {
                 return candidate
             }
@@ -362,24 +325,24 @@ internal class ObsidianSyncEngine(
 }
 
 /**
- * Coordinates best-effort Obsidian Markdown export between TrainFree's local
- * Room DB and the platform's [ObsidianVaultProvider].
+ * Coordinates best-effort Markdown export between TrainFree's local Room DB and
+ * the platform's [MarkdownFolderProvider].
  */
-object ObsidianSyncManager {
+object MarkdownSyncManager {
     @Volatile
-    private var provider: ObsidianVaultProvider? = null
+    private var provider: MarkdownFolderProvider? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _isSyncing = MutableStateFlow(false)
     val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
 
-    internal val engine: ObsidianSyncEngine by lazy {
-        ObsidianSyncEngine(
-            store = RoomObsidianSyncStore(),
+    internal val engine: MarkdownSyncEngine by lazy {
+        MarkdownSyncEngine(
+            store = RoomMarkdownSyncStore(),
             providerRef = { provider },
         )
     }
 
-    fun register(provider: ObsidianVaultProvider) {
+    fun register(provider: MarkdownFolderProvider) {
         this.provider = provider
     }
 

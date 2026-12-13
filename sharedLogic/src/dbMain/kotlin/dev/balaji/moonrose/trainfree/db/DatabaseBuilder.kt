@@ -76,7 +76,7 @@ internal val MIGRATION_20_21 = object : Migration(20, 21) {
 internal val MIGRATION_21_22 = object : Migration(21, 22) {
     override fun migrate(connection: SQLiteConnection) {
         connection.execSQL(
-            "CREATE TABLE IF NOT EXISTS `obsidian_sync_records` (" +
+            "CREATE TABLE IF NOT EXISTS `markdown_sync_records` (" +
                 "`session_id` INTEGER NOT NULL, " +
                 "`file_name` TEXT NOT NULL, " +
                 "`last_synced_at` INTEGER NOT NULL, " +

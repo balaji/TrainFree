@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 22,
-    "identityHash": "c51592647b0e3e6f29f5fefc097c30fa",
+    "identityHash": "977aa9009a46da3af60525b7c2b9d9bd",
     "entities": [
       {
         "tableName": "profile",
@@ -1034,7 +1034,7 @@
         ]
       },
       {
-        "tableName": "obsidian_sync_records",
+        "tableName": "markdown_sync_records",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`session_id` INTEGER NOT NULL, `file_name` TEXT NOT NULL, `last_synced_at` INTEGER NOT NULL, PRIMARY KEY(`session_id`), FOREIGN KEY(`session_id`) REFERENCES `workout_sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
@@ -1079,7 +1079,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c51592647b0e3e6f29f5fefc097c30fa')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '977aa9009a46da3af60525b7c2b9d9bd')"
     ]
   }
 }

@@ -1,4 +1,4 @@
-package dev.balaji.moonrose.trainfree.obsidian
+package dev.balaji.moonrose.trainfree.markdown
 
 import dev.balaji.moonrose.trainfree.model.ExerciseType
 import dev.balaji.moonrose.trainfree.model.SetType
@@ -6,50 +6,29 @@ import dev.balaji.moonrose.trainfree.model.WeightUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class ObsidianWorkoutMarkdownFormatterTest {
-
-    @Test
-    fun normalizeSubfolderPathHandlesBlankNestedAndSlashes() {
-        assertEquals(emptyList(), normalizeObsidianSubfolderPath(""))
-        assertEquals(emptyList(), normalizeObsidianSubfolderPath("   / \\  "))
-        assertEquals(listOf("Fitness", "Workouts"), normalizeObsidianSubfolderPath("/Fitness/Workouts/"))
-        assertEquals(listOf("Fitness", "Workouts"), normalizeObsidianSubfolderPath(" Fitness \\ Workouts "))
-    }
-
-    @Test
-    fun normalizeSubfolderPathRejectsTraversalAndInvalidChars() {
-        assertNull(normalizeObsidianSubfolderPath("."))
-        assertNull(normalizeObsidianSubfolderPath("Fitness/../Secrets"))
-        assertNull(normalizeObsidianSubfolderPath("Fitness/Workouts:2026"))
-        assertNull(normalizeObsidianSubfolderPath("Fitness/Work*outs"))
-        assertNull(normalizeObsidianSubfolderPath("Fitness/Work<outs>"))
-        assertNull(normalizeObsidianSubfolderPath("Fitness/Work|outs"))
-        assertNull(normalizeObsidianSubfolderPath("Fitness/Work\"outs"))
-        assertNull(normalizeObsidianSubfolderPath("Fitness/Work\nouts"))
-    }
+class WorkoutMarkdownFormatterTest {
 
     @Test
     fun sanitizeFileNameNormalizesFallbackAndSuffix() {
         assertEquals(
             "2026-12-12 - Push Day A B 1.md",
-            sanitizeObsidianFileName("Push: Day / A [B] #1", "2026-12-12"),
+            sanitizeMarkdownFileName("Push: Day / A [B] #1", "2026-12-12"),
         )
         assertEquals(
             "2026-12-12 - Workout.md",
-            sanitizeObsidianFileName("///...", "2026-12-12"),
+            sanitizeMarkdownFileName("///...", "2026-12-12"),
         )
         assertEquals(
             "2026-12-12 - Push Day (2).md",
-            sanitizeObsidianFileName("Push Day", "2026-12-12", collisionIndex = 2),
+            sanitizeMarkdownFileName("Push Day", "2026-12-12", collisionIndex = 2),
         )
     }
 
     @Test
     fun formatMarkdownIncludesFrontmatterEscapingAndAdaptiveTables() {
-        val snapshot = ObsidianWorkoutSnapshot(
+        val snapshot = MarkdownWorkoutSnapshot(
             sessionId = 42L,
             title = "Upper: \"Heavy\" \\ Day",
             performedAtMillis = 1_700_000_000_000L,
@@ -59,12 +38,12 @@ class ObsidianWorkoutMarkdownFormatterTest {
             routineName = "Push A",
             displayUnit = WeightUnit.IMPERIAL,
             exercises = listOf(
-                ObsidianExerciseEntry(
+                MarkdownExerciseEntry(
                     name = "Bench Press",
                     exerciseType = ExerciseType.STRENGTH,
                     bodyPart = "chest",
                     sets = listOf(
-                        ObsidianSetEntry(
+                        MarkdownSetEntry(
                             setType = SetType.WARMUP,
                             weight = 60.0,
                             weightUnit = WeightUnit.METRIC,
@@ -72,7 +51,7 @@ class ObsidianWorkoutMarkdownFormatterTest {
                             durationSeconds = null,
                             distance = null,
                         ),
-                        ObsidianSetEntry(
+                        MarkdownSetEntry(
                             setType = SetType.NORMAL,
                             weight = 225.0,
                             weightUnit = WeightUnit.IMPERIAL,
@@ -80,7 +59,7 @@ class ObsidianWorkoutMarkdownFormatterTest {
                             durationSeconds = null,
                             distance = null,
                         ),
-                        ObsidianSetEntry(
+                        MarkdownSetEntry(
                             setType = SetType.DROP,
                             weight = 185.0,
                             weightUnit = WeightUnit.IMPERIAL,
@@ -90,12 +69,12 @@ class ObsidianWorkoutMarkdownFormatterTest {
                         ),
                     ),
                 ),
-                ObsidianExerciseEntry(
+                MarkdownExerciseEntry(
                     name = "Plank",
                     exerciseType = ExerciseType.DURATION,
                     bodyPart = "core",
                     sets = listOf(
-                        ObsidianSetEntry(
+                        MarkdownSetEntry(
                             setType = SetType.NORMAL,
                             weight = null,
                             weightUnit = WeightUnit.METRIC,
@@ -105,12 +84,12 @@ class ObsidianWorkoutMarkdownFormatterTest {
                         ),
                     ),
                 ),
-                ObsidianExerciseEntry(
+                MarkdownExerciseEntry(
                     name = "Treadmill Run",
                     exerciseType = ExerciseType.DISTANCE_DURATION,
                     bodyPart = "cardio",
                     sets = listOf(
-                        ObsidianSetEntry(
+                        MarkdownSetEntry(
                             setType = SetType.NORMAL,
                             weight = null,
                             weightUnit = WeightUnit.METRIC,
@@ -123,7 +102,7 @@ class ObsidianWorkoutMarkdownFormatterTest {
             ),
         )
 
-        val md = formatObsidianWorkoutMarkdown(snapshot)
+        val md = formatWorkoutMarkdown(snapshot)
 
         assertTrue(md.contains("date: 2026-12-12"))
         assertTrue(md.contains("""workout: "Upper: \"Heavy\" \\ Day""""))
@@ -155,7 +134,7 @@ class ObsidianWorkoutMarkdownFormatterTest {
 
     @Test
     fun formatMarkdownOmitsOptionalFieldsWhenAbsent() {
-        val snapshot = ObsidianWorkoutSnapshot(
+        val snapshot = MarkdownWorkoutSnapshot(
             sessionId = 7L,
             title = "Quick Session",
             performedAtMillis = 1_700_000_000_000L,
@@ -167,7 +146,7 @@ class ObsidianWorkoutMarkdownFormatterTest {
             exercises = emptyList(),
         )
 
-        val md = formatObsidianWorkoutMarkdown(snapshot)
+        val md = formatWorkoutMarkdown(snapshot)
         assertFalse(md.contains("program:"))
         assertFalse(md.contains("routine:"))
         assertFalse(md.contains("duration_minutes:"))

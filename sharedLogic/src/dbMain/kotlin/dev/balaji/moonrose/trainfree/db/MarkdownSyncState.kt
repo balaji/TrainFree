@@ -1,6 +1,6 @@
 package dev.balaji.moonrose.trainfree.db
 
-import dev.balaji.moonrose.trainfree.obsidian.ObsidianErrorKind
+import dev.balaji.moonrose.trainfree.markdown.MarkdownSyncErrorKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,39 +9,38 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class ObsidianSyncNotice {
+enum class MarkdownSyncNotice {
     FOLDER_CONNECTED,
-    SUBFOLDER_SAVED,
     BACKFILL_COMPLETE,
     BACKFILL_EMPTY,
 }
 
-data class ObsidianBackfillProgress(
+data class MarkdownBackfillProgress(
     val completed: Int,
     val total: Int,
 )
 
-data class ObsidianSyncUiState(
+data class MarkdownSyncUiState(
     val folderName: String? = null,
     val working: Boolean = false,
-    val backfillProgress: ObsidianBackfillProgress? = null,
+    val backfillProgress: MarkdownBackfillProgress? = null,
     val lastBackfillCount: Int? = null,
-    val error: ObsidianErrorKind? = null,
-    val notice: ObsidianSyncNotice? = null,
+    val error: MarkdownSyncErrorKind? = null,
+    val notice: MarkdownSyncNotice? = null,
 )
 
 /**
- * Shared Obsidian sync state holder consumed by both Android Compose and iOS
+ * Shared Markdown sync state holder consumed by both Android Compose and iOS
  * SwiftUI Settings views.
  */
-class ObsidianSyncState internal constructor(
-    private val engine: ObsidianSyncEngine,
+class MarkdownSyncState internal constructor(
+    private val engine: MarkdownSyncEngine,
     private val scope: CoroutineScope,
 ) {
-    constructor() : this(ObsidianSyncManager.engine, CoroutineScope(Dispatchers.Main))
+    constructor() : this(MarkdownSyncManager.engine, CoroutineScope(Dispatchers.Main))
 
-    private val _uiState = MutableStateFlow(ObsidianSyncUiState())
-    val uiState: StateFlow<ObsidianSyncUiState> = _uiState.asStateFlow()
+    private val _uiState = MutableStateFlow(MarkdownSyncUiState())
+    val uiState: StateFlow<MarkdownSyncUiState> = _uiState.asStateFlow()
 
     init {
         refreshFolder()
@@ -58,7 +57,7 @@ class ObsidianSyncState internal constructor(
         if (!success) {
             _uiState.update {
                 it.copy(
-                    error = ObsidianErrorKind.PERMISSION_DENIED,
+                    error = MarkdownSyncErrorKind.PERMISSION_DENIED,
                     notice = null,
                 )
             }
@@ -71,7 +70,7 @@ class ObsidianSyncState internal constructor(
                 _uiState.update {
                     it.copy(
                         folderName = null,
-                        error = ObsidianErrorKind.PERMISSION_DENIED,
+                        error = MarkdownSyncErrorKind.PERMISSION_DENIED,
                         notice = null,
                     )
                 }
@@ -82,7 +81,7 @@ class ObsidianSyncState internal constructor(
                 it.copy(
                     folderName = name,
                     error = enableError,
-                    notice = ObsidianSyncNotice.FOLDER_CONNECTED.takeIf { enableError == null },
+                    notice = MarkdownSyncNotice.FOLDER_CONNECTED.takeIf { enableError == null },
                 )
             }
         }
@@ -93,19 +92,6 @@ class ObsidianSyncState internal constructor(
         scope.launch {
             val error = engine.setEnabled(enabled)
             _uiState.update { it.copy(error = error, notice = null) }
-        }
-    }
-
-    fun saveSubfolderPath(rawPath: String) {
-        if (_uiState.value.working) return
-        scope.launch {
-            val error = engine.saveSubfolderPath(rawPath)
-            _uiState.update {
-                it.copy(
-                    error = error,
-                    notice = ObsidianSyncNotice.SUBFOLDER_SAVED.takeIf { error == null },
-                )
-            }
         }
     }
 
@@ -123,13 +109,13 @@ class ObsidianSyncState internal constructor(
         scope.launch {
             val result = engine.syncAllPastWorkouts { completed, total ->
                 _uiState.update {
-                    it.copy(backfillProgress = ObsidianBackfillProgress(completed = completed, total = total))
+                    it.copy(backfillProgress = MarkdownBackfillProgress(completed = completed, total = total))
                 }
             }
             val notice = when {
                 result.error != null -> null
-                result.totalCount == 0 -> ObsidianSyncNotice.BACKFILL_EMPTY
-                else -> ObsidianSyncNotice.BACKFILL_COMPLETE
+                result.totalCount == 0 -> MarkdownSyncNotice.BACKFILL_EMPTY
+                else -> MarkdownSyncNotice.BACKFILL_COMPLETE
             }
             _uiState.update {
                 it.copy(
@@ -148,7 +134,7 @@ class ObsidianSyncState internal constructor(
         scope.launch {
             engine.disconnect()
             _uiState.update {
-                ObsidianSyncUiState(folderName = null)
+                MarkdownSyncUiState(folderName = null)
             }
         }
     }

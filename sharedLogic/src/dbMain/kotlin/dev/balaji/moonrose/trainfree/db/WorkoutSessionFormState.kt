@@ -885,7 +885,7 @@ class WorkoutSessionFormState internal constructor(
                 )
             }
             GoogleDriveBackupManager.onWorkoutOrJournalChanged()
-            ObsidianSyncManager.onWorkoutSaved(savedSessionId)
+            MarkdownSyncManager.onWorkoutSaved(savedSessionId)
             _uiState.value = _uiState.value.copy(
                 saving = false,
                 finished = true,
