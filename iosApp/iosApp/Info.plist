@@ -4,6 +4,8 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSHealthShareUsageDescription</key>
 	<string>TrainFree reads your body weight from Apple Health so smart-scale measurements appear automatically.</string>
 	<key>NSHealthUpdateUsageDescription</key>

@@ -1,0 +1,309 @@
+name: Android Play Release
+
+on:
+  push:
+    tags:
+      - "android-v*"
+  workflow_dispatch:
+    inputs:
+      track:
+        description: "Play Console track (alpha = default Closed Testing, internal, beta, production, or custom closed track name)"
+        required: false
+        default: "alpha"
+        type: string
+      status:
+        description: "Play Console release status (use draft if app is still in Play Console draft state)"
+        required: false
+        default: "completed"
+        type: choice
+        options:
+          - completed
+          - draft
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-play-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build & Upload AAB
+    runs-on: ubuntu-latest
+    outputs:
+      version_name: ${{ steps.version.outputs.version_name }}
+      version_code: ${{ steps.version.outputs.version_code }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify tag & extract Android version
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          python3 - <<'EOF'
+          import os
+          import re
+          import sys
+          from pathlib import Path
+
+          gradle_text = Path("androidApp/build.gradle.kts").read_text(encoding="utf-8")
+          version_name_match = re.search(r'^\s*versionName\s*=\s*"([^"]+)"', gradle_text, re.MULTILINE)
+          version_code_match = re.search(r'^\s*versionCode\s*=\s*(\d+)', gradle_text, re.MULTILINE)
+
+          if not version_name_match or not version_code_match:
+              sys.exit("Could not find versionName and versionCode in androidApp/build.gradle.kts")
+
+          version_name = version_name_match.group(1)
+          version_code = version_code_match.group(1)
+
+          ref_type = os.environ.get("REF_TYPE", "")
+          ref_name = os.environ.get("REF_NAME", "")
+
+          if ref_type == "tag":
+              prefix = "android-v"
+              if not ref_name.startswith(prefix):
+                  sys.exit(f"Tag '{ref_name}' must start with '{prefix}'")
+              tag_body = ref_name[len(prefix):]
+              if "+" in tag_body:
+                  tag_version_name, tag_version_code = tag_body.split("+", 1)
+                  if not tag_version_code:
+                      sys.exit(f"Tag '{ref_name}' has an empty versionCode suffix after '+'")
+              else:
+                  tag_version_name, tag_version_code = tag_body, None
+
+              if tag_version_name != version_name:
+                  sys.exit(
+                      f"Tag versionName '{tag_version_name}' does not match "
+                      f"androidApp/build.gradle.kts versionName '{version_name}'"
+                  )
+              if tag_version_code is not None and tag_version_code != version_code:
+                  sys.exit(
+                      f"Tag versionCode '{tag_version_code}' does not match "
+                      f"androidApp/build.gradle.kts versionCode '{version_code}'"
+                  )
+
+          release_name = f"{version_name} ({version_code})"
+          github_output = os.environ.get("GITHUB_OUTPUT")
+          output_lines = (
+              f"version_name={version_name}\n"
+              f"version_code={version_code}\n"
+              f"release_name={release_name}\n"
+          )
+          if github_output:
+              with open(github_output, "a", encoding="utf-8") as fh:
+                  fh.write(output_lines)
+          else:
+              print(output_lines, end="")
+          EOF
+
+      - name: Validate required secrets
+        env:
+          TRAINFREE_UPLOAD_KEYSTORE_BASE64: ${{ secrets.TRAINFREE_UPLOAD_KEYSTORE_BASE64 }}
+          TRAINFREE_UPLOAD_STORE_PASSWORD: ${{ secrets.TRAINFREE_UPLOAD_STORE_PASSWORD }}
+          TRAINFREE_UPLOAD_KEY_ALIAS: ${{ secrets.TRAINFREE_UPLOAD_KEY_ALIAS }}
+          TRAINFREE_UPLOAD_KEY_PASSWORD: ${{ secrets.TRAINFREE_UPLOAD_KEY_PASSWORD }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          missing=()
+          for var in \
+            TRAINFREE_UPLOAD_KEYSTORE_BASE64 \
+            TRAINFREE_UPLOAD_STORE_PASSWORD \
+            TRAINFREE_UPLOAD_KEY_ALIAS \
+            TRAINFREE_UPLOAD_KEY_PASSWORD \
+            PLAY_SERVICE_ACCOUNT_JSON; do
+            if [ -z "${!var:-}" ]; then
+              missing+=("$var")
+            fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "Missing required GitHub Secrets: ${missing[*]}" >&2
+            exit 1
+          fi
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Decode & verify upload keystore
+        env:
+          TRAINFREE_UPLOAD_KEYSTORE_BASE64: ${{ secrets.TRAINFREE_UPLOAD_KEYSTORE_BASE64 }}
+          TRAINFREE_UPLOAD_STORE_PASSWORD: ${{ secrets.TRAINFREE_UPLOAD_STORE_PASSWORD }}
+          TRAINFREE_UPLOAD_KEY_ALIAS: ${{ secrets.TRAINFREE_UPLOAD_KEY_ALIAS }}
+        run: |
+          KEYSTORE_PATH="${{ runner.temp }}/upload-keystore.jks"
+          printf '%s' "$TRAINFREE_UPLOAD_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$KEYSTORE_PATH"
+          if [ ! -s "$KEYSTORE_PATH" ]; then
+            echo "Decoded keystore file is empty" >&2
+            exit 1
+          fi
+          keytool -list \
+            -keystore "$KEYSTORE_PATH" \
+            -storepass:env TRAINFREE_UPLOAD_STORE_PASSWORD \
+            -alias "$TRAINFREE_UPLOAD_KEY_ALIAS" >/dev/null
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run Android host tests
+        run: ./gradlew :sharedLogic:testAndroidHostTest :sharedUI:testAndroidHostTest
+
+      - name: Build signed release AAB
+        env:
+          TRAINFREE_UPLOAD_STORE_FILE: ${{ runner.temp }}/upload-keystore.jks
+          TRAINFREE_UPLOAD_STORE_PASSWORD: ${{ secrets.TRAINFREE_UPLOAD_STORE_PASSWORD }}
+          TRAINFREE_UPLOAD_KEY_ALIAS: ${{ secrets.TRAINFREE_UPLOAD_KEY_ALIAS }}
+          TRAINFREE_UPLOAD_KEY_PASSWORD: ${{ secrets.TRAINFREE_UPLOAD_KEY_PASSWORD }}
+        run: |
+          ./gradlew :androidApp:bundleRelease
+          test -s androidApp/build/outputs/bundle/release/androidApp-release.aab
+          test -s androidApp/build/outputs/mapping/release/mapping.txt
+
+      - name: Upload to Google Play
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: dev.balaji.moonrose.trainfree
+          releaseFiles: androidApp/build/outputs/bundle/release/androidApp-release.aab
+          mappingFile: androidApp/build/outputs/mapping/release/mapping.txt
+          track: ${{ inputs.track || 'alpha' }}
+          status: ${{ inputs.status || 'completed' }}
+          releaseName: ${{ steps.version.outputs.release_name }}
+
+      - name: Clean up decoded keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/upload-keystore.jks"
+
+  bump-main:
+    name: Open Version Bump PR for main
+    needs: release
+    if: success()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Compute & apply next version on main
+        id: bump
+        env:
+          RELEASED_VERSION_NAME: ${{ needs.release.outputs.version_name }}
+          RELEASED_VERSION_CODE: ${{ needs.release.outputs.version_code }}
+          GRADLE_FILE: androidApp/build.gradle.kts
+        run: |
+          python3 - <<'EOF'
+          import os
+          import re
+          import sys
+          from pathlib import Path
+
+          gradle_path = Path(os.environ.get("GRADLE_FILE", "androidApp/build.gradle.kts"))
+          gradle_text = gradle_path.read_text(encoding="utf-8")
+
+          version_name_match = re.search(r'^\s*versionName\s*=\s*"([^"]+)"', gradle_text, re.MULTILINE)
+          version_code_match = re.search(r'^\s*versionCode\s*=\s*(\d+)', gradle_text, re.MULTILINE)
+          if not version_name_match or not version_code_match:
+              sys.exit(f"Could not find versionName and versionCode in {gradle_path}")
+
+          main_version_name = version_name_match.group(1)
+          main_version_code = version_code_match.group(1)
+
+          released_version_name = os.environ["RELEASED_VERSION_NAME"]
+          released_version_code = os.environ["RELEASED_VERSION_CODE"]
+
+          def parse_semver(value: str) -> tuple[int, int, int]:
+              match = re.match(r'^(\d+)\.(\d+)\.(\d+)', value)
+              if not match:
+                  sys.exit(f"Version '{value}' does not start with major.minor.patch")
+              return tuple(int(part) for part in match.groups())
+
+          main_semver = parse_semver(main_version_name)
+          released_semver = parse_semver(released_version_name)
+
+          next_version_code = max(int(main_version_code), int(released_version_code) + 1)
+          if main_semver <= released_semver:
+              rel_major, rel_minor, rel_patch = released_semver
+              next_version_name = f"{rel_major}.{rel_minor}.{rel_patch + 1}"
+          else:
+              next_version_name = main_version_name
+
+          needs_bump = (next_version_name != main_version_name) or (str(next_version_code) != main_version_code)
+
+          if needs_bump:
+              updated_text, code_subs = re.subn(
+                  r'^(\s*versionCode\s*=\s*)\d+',
+                  lambda m: f"{m.group(1)}{next_version_code}",
+                  gradle_text,
+                  count=1,
+                  flags=re.MULTILINE,
+              )
+              updated_text, name_subs = re.subn(
+                  r'^(\s*versionName\s*=\s*")[^"]+(")',
+                  lambda m: f"{m.group(1)}{next_version_name}{m.group(2)}",
+                  updated_text,
+                  count=1,
+                  flags=re.MULTILINE,
+              )
+              if code_subs != 1 or name_subs != 1:
+                  sys.exit(f"Expected 1 versionCode and 1 versionName replacement, got {code_subs} and {name_subs}")
+              gradle_path.write_text(updated_text, encoding="utf-8")
+
+          output_lines = (
+              f"needs_bump={'true' if needs_bump else 'false'}\n"
+              f"main_version_name={main_version_name}\n"
+              f"main_version_code={main_version_code}\n"
+              f"next_version_name={next_version_name}\n"
+              f"next_version_code={next_version_code}\n"
+          )
+          github_output = os.environ.get("GITHUB_OUTPUT")
+          if github_output:
+              with open(github_output, "a", encoding="utf-8") as fh:
+                  fh.write(output_lines)
+          else:
+              print(output_lines, end="")
+          EOF
+
+      - name: Create or update version bump PR
+        if: steps.bump.outputs.needs_bump == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASED_VERSION_NAME: ${{ needs.release.outputs.version_name }}
+          RELEASED_VERSION_CODE: ${{ needs.release.outputs.version_code }}
+          MAIN_VERSION_NAME: ${{ steps.bump.outputs.main_version_name }}
+          MAIN_VERSION_CODE: ${{ steps.bump.outputs.main_version_code }}
+          NEXT_VERSION_NAME: ${{ steps.bump.outputs.next_version_name }}
+          NEXT_VERSION_CODE: ${{ steps.bump.outputs.next_version_code }}
+        run: |
+          BRANCH="chore/android-bump-main-version"
+          TITLE="Bump Android version to ${NEXT_VERSION_NAME} (${NEXT_VERSION_CODE})"
+          BODY="$(cat <<EOF
+          Automated version bump to keep \`main\` one version ahead of the latest Play Store release (\`${RELEASED_VERSION_NAME} (${RELEASED_VERSION_CODE})\`).
+
+          - \`versionName\`: \`${MAIN_VERSION_NAME}\` -> \`${NEXT_VERSION_NAME}\`
+          - \`versionCode\`: \`${MAIN_VERSION_CODE}\` -> \`${NEXT_VERSION_CODE}\`
+
+          If the next release will be a minor or major release, edit \`versionName\` in \`androidApp/build.gradle.kts\` on this branch before merging.
+          EOF
+          )"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add androidApp/build.gradle.kts
+          git commit -m "${TITLE}"
+          git push -f origin "HEAD:${BRANCH}"
+
+          PR_NUM="$(gh pr list --head "${BRANCH}" --base main --state open --json number --jq '.[0].number')"
+          if [ -z "${PR_NUM}" ]; then
+            gh pr create --base main --head "${BRANCH}" --title "${TITLE}" --body "${BODY}"
+          else
+            gh pr edit "${PR_NUM}" --title "${TITLE}" --body "${BODY}"
+          fi

@@ -23,7 +23,7 @@ Android uses Google Play services `AuthorizationClient` (`com.google.android.gms
 iOS uses native `ASWebAuthenticationSession` with OAuth 2.0 PKCE.
 
 1. In **APIs & Services → Credentials → Create Credentials → OAuth client ID**, select **iOS**.
-2. Set Bundle ID to match `PRODUCT_BUNDLE_IDENTIFIER` in `iosApp/Configuration/Config.xcconfig` (default `dev.balaji.moonrose.trainfree.trainfree$(TEAM_ID)`).
+2. Set Bundle ID to match `PRODUCT_BUNDLE_IDENTIFIER` in `iosApp/Configuration/Config.xcconfig` (`dev.balaji.moonrose.trainfree`).
 3. Copy `iosApp/Configuration/Secrets.xcconfig.example` to `iosApp/Configuration/Secrets.xcconfig` (gitignored) and fill in the generated Client ID and its reversed form:
 
    ```xcconfig

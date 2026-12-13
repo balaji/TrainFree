@@ -11,7 +11,7 @@ Use the `run-ios` skill to build, install, and launch (`scripts/run-ios.py`).
 The iPhone 17 simulator (iOS 26.5) usually already has the app installed
 with rich generated test data.
 
-- App DB: `$(xcrun simctl get_app_container booted dev.balaji.moonrose.trainfree.trainfree data)/Documents/trainfree.db` — query it with sqlite3 to cross-check numbers the UI shows against ground truth.
+- App DB: `$(xcrun simctl get_app_container booted dev.balaji.moonrose.trainfree data)/Documents/trainfree.db` — query it with sqlite3 to cross-check numbers the UI shows against ground truth.
 - Screenshot: `xcrun simctl io booted screenshot <file>.png`. simctl cannot tap UI; the app opens on the Exercises tab.
 - Check the installed bundle's mtime (`stat -f "%Sm" <container>/trainfree`) before trusting what's on screen — it only reflects code as of its last build.
 
