@@ -135,6 +135,6 @@ to be present.
 The tab shell is behind the profile gate; creating a profile through the
 first-run form is the fast path. To get back to a fresh install:
 
-- Android: `adb shell pm clear dev.balaji.moonrose.trainfree`
+- Android: `adb shell pm clear dev.balaji.moonrose.trainfree.debug`
 - iOS simulator: delete the app (the database lives in the app's Documents
   directory).

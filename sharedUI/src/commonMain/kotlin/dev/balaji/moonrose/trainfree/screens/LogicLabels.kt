@@ -11,6 +11,7 @@ import dev.balaji.moonrose.trainfree.db.BackupNotice
 import dev.balaji.moonrose.trainfree.db.DriveBackupNotice
 import dev.balaji.moonrose.trainfree.db.MAX_AGE
 import dev.balaji.moonrose.trainfree.db.MIN_AGE
+import dev.balaji.moonrose.trainfree.db.MarkdownSyncNotice
 import dev.balaji.moonrose.trainfree.db.driveSyncTimeParts
 import dev.balaji.moonrose.trainfree.insights.BmiCategory
 import dev.balaji.moonrose.trainfree.insights.BmiClassification
@@ -26,6 +27,7 @@ import dev.balaji.moonrose.trainfree.model.SampleProgram
 import dev.balaji.moonrose.trainfree.model.SampleRoutine
 import dev.balaji.moonrose.trainfree.model.SetType
 import dev.balaji.moonrose.trainfree.model.WeightUnit
+import dev.balaji.moonrose.trainfree.markdown.MarkdownSyncErrorKind
 import org.jetbrains.compose.resources.stringResource
 import dev.balaji.moonrose.trainfree.sharedui.resources.*
 
@@ -457,3 +459,19 @@ internal fun aiReportReasonLabel(reasonKey: String): String = stringResource(
         else -> Res.string.ai_report_reason_other
     },
 )
+
+@Composable
+internal fun markdownErrorLabel(error: MarkdownSyncErrorKind): String = stringResource(
+    when (error) {
+        MarkdownSyncErrorKind.FOLDER_NOT_SELECTED -> Res.string.markdown_error_folder_not_selected
+        MarkdownSyncErrorKind.PERMISSION_DENIED -> Res.string.markdown_error_permission_denied
+        MarkdownSyncErrorKind.IO_ERROR -> Res.string.markdown_error_io
+    },
+)
+
+@Composable
+internal fun markdownNoticeLabel(notice: MarkdownSyncNotice, syncedCount: Int): String = when (notice) {
+    MarkdownSyncNotice.FOLDER_CONNECTED -> stringResource(Res.string.markdown_notice_folder_connected)
+    MarkdownSyncNotice.BACKFILL_COMPLETE -> stringResource(Res.string.markdown_notice_backfill_complete, syncedCount)
+    MarkdownSyncNotice.BACKFILL_EMPTY -> stringResource(Res.string.markdown_notice_backfill_empty)
+}

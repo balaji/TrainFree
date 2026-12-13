@@ -37,7 +37,8 @@ from run_common import (
 )
 
 AVD_NAME = "Medium_Phone"
-APP_ID = "dev.balaji.moonrose.trainfree"
+APP_ID = "dev.balaji.moonrose.trainfree.debug"
+MAIN_ACTIVITY = "dev.balaji.moonrose.trainfree.MainActivity"
 
 
 def configure_environment() -> None:
@@ -372,7 +373,7 @@ def main() -> None:
         ]
     )
 
-    start_cmd = [adb, "shell", "am", "start", "-n", f"{APP_ID}/.MainActivity"]
+    start_cmd = [adb, "shell", "am", "start", "-n", f"{APP_ID}/{MAIN_ACTIVITY}"]
     if args.seed > 0:
         print(f"Launching with test-data seed: {args.seed} days")
         start_cmd.extend(["--ei", "seedTestData", str(args.seed)])

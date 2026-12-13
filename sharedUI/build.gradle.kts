@@ -81,6 +81,9 @@ skie {
         group("dev.balaji.moonrose.trainfree.backup.GoogleDriveBackupProvider") {
             SuspendInterop.Enabled(false)
         }
+        group("dev.balaji.moonrose.trainfree.markdown.MarkdownFolderProvider") {
+            SuspendInterop.Enabled(false)
+        }
     }
 }
 

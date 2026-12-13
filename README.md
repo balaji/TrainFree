@@ -104,7 +104,7 @@ Run the unit and migration tests for the platform you're working on:
 
 On first launch, the app shows a local profile setup gate. To wipe local data and return to a fresh install:
 
-- **Android:** `adb shell pm clear dev.balaji.moonrose.trainfree`
+- **Android:** `adb shell pm clear dev.balaji.moonrose.trainfree.debug`
 - **iOS Simulator:** Delete the app from the simulator (the SQLite database is stored in the app's Documents directory).
 
 ## Architecture & contributing

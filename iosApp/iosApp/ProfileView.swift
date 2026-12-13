@@ -11,7 +11,7 @@ struct ProfileView: View {
     @State private var profile: Profile?
     @State private var settings: UserSettings?
     @State private var editing = false
-    #if DEBUG || ENABLE_TEST_DATA
+    #if DEBUG
     @State private var testSessionCount = 0
     @State private var showGenerateAlert = false
     @State private var showDeleteAlert = false
@@ -26,6 +26,8 @@ struct ProfileView: View {
     @State private var healthSyncImportedCount: Int?
     @State private var backupController = BackupTransferController()
     @State private var driveController = GoogleDriveBackupController()
+    @State private var markdownController = MarkdownSyncController()
+    @State private var showMarkdownHelp = false
 
     private static let feedbackEmail = "hello@balaji.dev"
     private static let feedbackMailtoURL = URL(string: "mailto:hello@balaji.dev?subject=Train%20Free%20Feedback")!
@@ -155,6 +157,8 @@ struct ProfileView: View {
                                     }
                                     try await UserSettingsRepository.shared.setNotificationsEnabled(enabled: granted)
                                 }))
+                            }
+                            Section(L10n.backupSection) {
                                 Button(backupController.uiState.working && backupController.uiState.pendingImport == nil ? L10n.exporting : L10n.exportBackup) {
                                     backupController.startExport()
                                 }
@@ -214,6 +218,106 @@ struct ProfileView: View {
                                     }
                                     .disabled(driveController.busy)
                                 }
+                                VStack(alignment: .leading, spacing: 10) {
+                                    HStack(alignment: .center) {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            if markdownController.uiState.folderName == nil {
+                                                HStack(spacing: 4) {
+                                                    Text(L10n.markdownSyncSection)
+                                                    Button {
+                                                        showMarkdownHelp = true
+                                                    } label: {
+                                                        Image(systemName: "questionmark.circle")
+                                                            .font(.subheadline)
+                                                            .foregroundStyle(.secondary)
+                                                    }
+                                                    .buttonStyle(.borderless)
+                                                    .accessibilityLabel(L10n.markdownSyncHelpLabel)
+                                                    .popover(isPresented: $showMarkdownHelp) {
+                                                        Text(L10n.markdownSyncHelpTooltip)
+                                                            .font(.footnote)
+                                                            .fixedSize(horizontal: false, vertical: true)
+                                                            .frame(maxWidth: 260)
+                                                            .padding()
+                                                            .presentationCompactAdaptation(.popover)
+                                                    }
+                                                }
+                                            } else {
+                                                Text(L10n.markdownSyncFolder)
+                                            }
+                                            Text(markdownController.uiState.folderName ?? L10n.markdownFolderNotSelected)
+                                                .font(.footnote)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                        Spacer()
+                                        Button(
+                                            markdownController.uiState.folderName != nil
+                                                ? L10n.markdownChangeFolder
+                                                : L10n.markdownChooseFolder
+                                        ) {
+                                            markdownController.pickFolder()
+                                        }
+                                        .buttonStyle(.bordered)
+                                        .controlSize(.small)
+                                        .disabled(markdownController.busy)
+                                    }
+
+                                    if markdownController.uiState.folderName != nil {
+                                        Toggle(
+                                            L10n.markdownAutoSync,
+                                            isOn: Binding(
+                                                get: { settings.markdownSyncEnabled },
+                                                set: { enabled in
+                                                    markdownController.state.setEnabled(enabled: enabled)
+                                                }
+                                            )
+                                        )
+                                        .disabled(markdownController.busy)
+
+                                        let activeError = markdownController.uiState.error ?? settings.markdownLastError
+                                        if let progress = markdownController.uiState.backfillProgress {
+                                            Text(L10n.markdownSyncingProgress(Int(progress.completed), Int(progress.total)))
+                                                .font(.footnote)
+                                                .foregroundStyle(.secondary)
+                                        } else if markdownController.busy {
+                                            Text(L10n.markdownSyncing)
+                                                .font(.footnote)
+                                                .foregroundStyle(.secondary)
+                                        } else if let error = activeError {
+                                            Text(L10n.markdownErrorLabel(error))
+                                                .font(.footnote)
+                                                .foregroundStyle(.red)
+                                        } else if let syncedAt = settings.markdownLastSyncedAt?.int64Value {
+                                            Text(L10n.markdownLastSynced(GoogleDriveBackupController.formatTimestamp(syncedAt)))
+                                                .font(.footnote)
+                                                .foregroundStyle(.secondary)
+                                        }
+
+                                        HStack(spacing: 12) {
+                                            Button(L10n.markdownSyncPastWorkouts) {
+                                                markdownController.state.syncPastWorkouts()
+                                            }
+                                            .buttonStyle(.bordered)
+                                            .disabled(markdownController.busy)
+
+                                            Button(L10n.markdownDisconnect, role: .destructive) {
+                                                markdownController.state.disconnect()
+                                            }
+                                            .buttonStyle(.bordered)
+                                            .disabled(markdownController.busy)
+                                        }
+                                    } else if settings.markdownSyncEnabled, let error = settings.markdownLastError {
+                                        Text(L10n.markdownErrorLabel(error))
+                                            .font(.footnote)
+                                            .foregroundStyle(.red)
+                                        Button(L10n.markdownDisconnect, role: .destructive) {
+                                            markdownController.state.disconnect()
+                                        }
+                                        .buttonStyle(.bordered)
+                                        .disabled(markdownController.busy)
+                                    }
+                                }
+                                .padding(.vertical, 2)
                             }
                         }
                         if HKHealthStore.isHealthDataAvailable(), let settings {
@@ -260,9 +364,9 @@ struct ProfileView: View {
                                 }
                             }
                         }
-                        #if DEBUG || ENABLE_TEST_DATA
+                        #if DEBUG
                         // Test-data tooling for development, gated behind
-                        // DEBUG || ENABLE_TEST_DATA (hidden in release builds).
+                        // DEBUG (hidden in release builds).
                         // Generated rows carry the test_data flag so Delete
                         // only removes what Generate created.
                         Section(L10n.developer) {
@@ -296,6 +400,7 @@ struct ProfileView: View {
                     .floatingWorkoutMenuClearance()
                     .backupTransferSupport(backupController)
                     .googleDriveBackupSupport(driveController)
+                    .markdownSyncSupport(markdownController)
                     .alert(L10n.notificationsDeniedTitle, isPresented: $showNotificationsDeniedAlert) {
                         Button(L10n.openSettings) {
                             if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
@@ -316,7 +421,7 @@ struct ProfileView: View {
                     } message: {
                         Text(L10n.healthSyncDeniedMessage)
                     }
-                    #if DEBUG || ENABLE_TEST_DATA
+                    #if DEBUG
                     .alert(L10n.generateTestDataTitle, isPresented: $showGenerateAlert) {
                         TextField(L10n.daysOfHistory, text: $generateDaysText)
                             .keyboardType(.numberPad)
@@ -394,15 +499,19 @@ struct ProfileView: View {
         }
         .task {
             try? await HealthSyncManager.shared.reconcilePermissions()
+            try? await MarkdownSyncManager.shared.reconcileFolderAccess()
+            markdownController.refreshFolder()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 Task {
                     try? await HealthSyncManager.shared.reconcilePermissions()
+                    try? await MarkdownSyncManager.shared.reconcileFolderAccess()
+                    markdownController.refreshFolder()
                 }
             }
         }
-        #if DEBUG || ENABLE_TEST_DATA
+        #if DEBUG
         .task {
             for await value in TestDataRepository.shared.testSessionCount {
                 testSessionCount = value.intValue

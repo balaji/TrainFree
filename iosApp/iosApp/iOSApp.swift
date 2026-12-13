@@ -18,6 +18,7 @@ struct iOSApp: App {
                 .task {
                     HealthSyncManager.shared.register(provider: IosHealthSyncProvider.shared)
                     GoogleDriveBackupManager.shared.register(provider: IosGoogleDriveBackupProvider.shared)
+                    MarkdownSyncManager.shared.register(provider: IosMarkdownFolderProvider.shared)
                     seedTestDataIfRequested()
                     Task {
                         await requestInitialNotificationPermissionIfNeeded()
@@ -28,6 +29,7 @@ struct iOSApp: App {
                     }
                     Task {
                         _ = try? await GoogleDriveBackupManager.shared.retryPendingSyncIfNeeded()
+                        try? await MarkdownSyncManager.shared.reconcileFolderAccess()
                     }
                     for await settings in UserSettingsRepository.shared.settings {
                         appearance = settings.appearance
@@ -38,6 +40,7 @@ struct iOSApp: App {
                         Task {
                             try? await HealthSyncManager.shared.reconcilePermissions()
                             _ = try? await GoogleDriveBackupManager.shared.retryPendingSyncIfNeeded()
+                            try? await MarkdownSyncManager.shared.reconcileFolderAccess()
                         }
                     }
                 }

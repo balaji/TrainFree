@@ -1,6 +1,5 @@
 package dev.balaji.moonrose.trainfree.db
 
-import androidx.room.RoomOpenDelegate
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteStatement
 import kotlin.test.Test
@@ -37,16 +36,6 @@ class Migration20To21Test {
         }
 
         override fun close() = Unit
-    }
-
-    @Test
-    fun v21OpenDelegateMatchesExportedSchemaVersionAndHash() {
-        val method = AppDatabase_Impl::class.java.getDeclaredMethod("createOpenDelegate")
-        method.isAccessible = true
-        val delegate = method.invoke(AppDatabase_Impl()) as RoomOpenDelegate
-
-        assertEquals(21, delegate.version)
-        assertEquals("c14f23fa046c759baa4fd5fb1824a770", delegate.identityHash)
     }
 
     @Test

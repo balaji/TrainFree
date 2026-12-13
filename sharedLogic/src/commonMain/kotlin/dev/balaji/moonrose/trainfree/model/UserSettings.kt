@@ -6,6 +6,7 @@ import dev.balaji.moonrose.trainfree.insights.BmiClassification
 import dev.balaji.moonrose.trainfree.insights.BmiFormula
 import dev.balaji.moonrose.trainfree.insights.InsightMath
 import dev.balaji.moonrose.trainfree.insights.OneRmFormula
+import dev.balaji.moonrose.trainfree.markdown.MarkdownSyncErrorKind
 
 /**
  * App color scheme. Persisted as the lowercase [value] string in
@@ -223,4 +224,10 @@ data class UserSettings(
     val googleDrivePendingSync: Boolean = false,
     /** Most recent Drive failure, cleared on the next successful upload. */
     val googleDriveLastError: DriveErrorKind? = null,
+    /** Whether completed workouts are automatically synced as Markdown notes to a folder. */
+    val markdownSyncEnabled: Boolean = false,
+    /** Epoch millis of the last successful Markdown note export. */
+    val markdownLastSyncedAt: Long? = null,
+    /** Most recent Markdown sync failure, cleared on the next successful export. */
+    val markdownLastError: MarkdownSyncErrorKind? = null,
 )

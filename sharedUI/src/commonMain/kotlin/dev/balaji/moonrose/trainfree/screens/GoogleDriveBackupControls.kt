@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -35,6 +36,8 @@ internal fun GoogleDriveBackupControls(settings: UserSettings) {
         value = GoogleDriveBackupManager.availability()
     }
     if (availability == DriveBackupAvailability.UNAVAILABLE) return
+
+    HorizontalDivider()
 
     val driveState = remember { GoogleDriveBackupState() }
     val uiState by driveState.uiState.collectAsState()

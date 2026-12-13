@@ -670,3 +670,18 @@ interface JournalEntryDao {
     @Query("DELETE FROM journal_entries")
     suspend fun deleteAll()
 }
+
+@Dao
+interface MarkdownSyncRecordDao {
+    @Query("SELECT * FROM markdown_sync_records WHERE session_id = :sessionId")
+    suspend fun findBySessionId(sessionId: Long): MarkdownSyncRecordEntity?
+
+    @Query("SELECT * FROM markdown_sync_records")
+    suspend fun getAll(): List<MarkdownSyncRecordEntity>
+
+    @Upsert
+    suspend fun upsert(record: MarkdownSyncRecordEntity)
+
+    @Query("DELETE FROM markdown_sync_records")
+    suspend fun deleteAll()
+}

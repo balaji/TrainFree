@@ -5,6 +5,7 @@ import dev.balaji.moonrose.trainfree.calendar.WeekStart
 import dev.balaji.moonrose.trainfree.insights.BmiClassification
 import dev.balaji.moonrose.trainfree.insights.BmiFormula
 import dev.balaji.moonrose.trainfree.insights.OneRmFormula
+import dev.balaji.moonrose.trainfree.markdown.MarkdownSyncErrorKind
 import dev.balaji.moonrose.trainfree.model.AppFont
 import dev.balaji.moonrose.trainfree.model.AppFontSize
 import dev.balaji.moonrose.trainfree.model.Appearance
@@ -62,8 +63,20 @@ internal val HEALTH_SYNC_SETTING_KEYS: Set<String> = setOf(
     SETTING_HEALTH_LAST_WEIGHT_SYNC,
 )
 
+// Device-local Markdown sync state. Never exported into backup files and
+// preserved across restores (see BackupRepository).
+internal const val SETTING_MARKDOWN_SYNC_ENABLED = "markdown_sync_enabled"
+internal const val SETTING_MARKDOWN_LAST_SYNCED_AT = "markdown_last_synced_at"
+internal const val SETTING_MARKDOWN_LAST_ERROR = "markdown_last_error"
+
+internal val MARKDOWN_SYNC_SETTING_KEYS: Set<String> = setOf(
+    SETTING_MARKDOWN_SYNC_ENABLED,
+    SETTING_MARKDOWN_LAST_SYNCED_AT,
+    SETTING_MARKDOWN_LAST_ERROR,
+)
+
 internal val DEVICE_LOCAL_SETTING_KEYS: Set<String> =
-    GOOGLE_DRIVE_SETTING_KEYS + HEALTH_SYNC_SETTING_KEYS
+    GOOGLE_DRIVE_SETTING_KEYS + HEALTH_SYNC_SETTING_KEYS + MARKDOWN_SYNC_SETTING_KEYS
 
 internal const val MAX_PROGRESSION_CARDS = 3
 internal const val MAX_PROGRESSION_EXERCISES = 3
@@ -142,6 +155,15 @@ object UserSettingsRepository {
         set(SETTING_BARBELL_BAR_WEIGHTS, encodeBarWeights(updated))
     }
 
+    suspend fun setMarkdownSyncEnabled(enabled: Boolean) =
+        set(SETTING_MARKDOWN_SYNC_ENABLED, enabled.toString())
+
+    suspend fun setMarkdownLastSyncedAt(millis: Long?) =
+        set(SETTING_MARKDOWN_LAST_SYNCED_AT, millis?.toString() ?: "")
+
+    suspend fun setMarkdownLastError(error: MarkdownSyncErrorKind?) =
+        set(SETTING_MARKDOWN_LAST_ERROR, error?.value ?: "")
+
     private suspend fun set(key: String, value: String) {
         val now = nowMillis()
         val existing = AppDb.db.userSettingDao().find(key)
@@ -182,6 +204,9 @@ internal fun List<UserSettingEntity>.toUserSettings(): UserSettings {
         googleDriveLastSyncedAt = byKey[SETTING_GOOGLE_DRIVE_LAST_SYNCED_AT]?.toLongOrNull(),
         googleDrivePendingSync = byKey[SETTING_GOOGLE_DRIVE_PENDING_SYNC].toBoolean(),
         googleDriveLastError = DriveErrorKind.fromValue(byKey[SETTING_GOOGLE_DRIVE_LAST_ERROR]),
+        markdownSyncEnabled = byKey[SETTING_MARKDOWN_SYNC_ENABLED].toBoolean(),
+        markdownLastSyncedAt = byKey[SETTING_MARKDOWN_LAST_SYNCED_AT]?.toLongOrNull(),
+        markdownLastError = MarkdownSyncErrorKind.fromValue(byKey[SETTING_MARKDOWN_LAST_ERROR]),
     )
 }
 
