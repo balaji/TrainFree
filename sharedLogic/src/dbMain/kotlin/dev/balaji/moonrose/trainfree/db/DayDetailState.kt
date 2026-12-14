@@ -27,13 +27,40 @@ data class DaySessionSet(
 data class DaySessionExercise(
     val name: String,
     val sets: List<DaySessionSet>,
+    val supersetGroup: Int? = null,
 )
+
+data class DaySessionBlock(
+    val exerciseA: DaySessionExercise,
+    val exerciseB: DaySessionExercise? = null,
+) {
+    val isSuperset: Boolean get() = exerciseB != null
+}
 
 data class DaySession(
     val id: Long,
     val title: String,
     val exercises: List<DaySessionExercise>,
-)
+) {
+    val blocks: List<DaySessionBlock>
+        get() {
+            val result = mutableListOf<DaySessionBlock>()
+            var i = 0
+            while (i < exercises.size) {
+                val first = exercises[i]
+                val group = first.supersetGroup
+                val second = exercises.getOrNull(i + 1)
+                if (group != null && second != null && second.supersetGroup == group) {
+                    result += DaySessionBlock(exerciseA = first, exerciseB = second)
+                    i += 2
+                } else {
+                    result += DaySessionBlock(exerciseA = first)
+                    i += 1
+                }
+            }
+            return result
+        }
+}
 
 data class DayDetailUiState(
     val loading: Boolean = true,
@@ -111,15 +138,19 @@ private suspend fun groupByExercise(
 ): List<DaySessionExercise> {
     val grouped = mutableListOf<DaySessionExercise>()
     var currentExerciseId = -1L
+    var currentSupersetGroup: Int? = null
     var currentName = ""
     var currentSets = mutableListOf<DaySessionSet>()
     fun flush() {
-        if (currentSets.isNotEmpty()) grouped.add(DaySessionExercise(currentName, currentSets.toList()))
+        if (currentSets.isNotEmpty()) {
+            grouped.add(DaySessionExercise(currentName, currentSets.toList(), currentSupersetGroup))
+        }
     }
-    for (detail in details) {
-        if (detail.exerciseId != currentExerciseId) {
+    for (detail in details.sortedBy { it.position }) {
+        if (detail.exerciseId != currentExerciseId || detail.supersetGroup != currentSupersetGroup) {
             flush()
             currentExerciseId = detail.exerciseId
+            currentSupersetGroup = detail.supersetGroup
             currentName = ExerciseRepository.findById(detail.exerciseId)?.name.orEmpty()
             currentSets = mutableListOf()
         }

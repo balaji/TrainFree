@@ -80,22 +80,6 @@ struct ProgressTabView: View {
 
     private var cardList: some View {
         List {
-            Section {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L10n.bodyWeight)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                        Text(uiState.latestBodyWeight.isEmpty
-                            ? L10n.notLoggedYet
-                            : "\(uiState.latestBodyWeight) \(unitLabel(uiState.weightUnit))")
-                            .font(.headline)
-                    }
-                    Spacer()
-                    Button(L10n.logWeight) { showLogWeight = true }
-                        .buttonStyle(.bordered)
-                }
-            }
             if !uiState.bodyPartBreakdown.isEmpty {
                 Section {
                     BodyPartBreakdownCard(slices: uiState.bodyPartBreakdown)
@@ -150,6 +134,22 @@ struct ProgressTabView: View {
                     )
                 }
             }
+            Section {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.bodyWeight)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Text(uiState.latestBodyWeight.isEmpty
+                            ? L10n.notLoggedYet
+                            : "\(uiState.latestBodyWeight) \(unitLabel(uiState.weightUnit))")
+                            .font(.headline)
+                    }
+                    Spacer()
+                    Button(L10n.logWeight) { showLogWeight = true }
+                        .buttonStyle(.bordered)
+                }
+            }
         }
         .floatingWorkoutMenuClearance()
     }
@@ -168,19 +168,25 @@ struct ProgressTabView: View {
         Int(card.id.dropFirst("progression:slot".count)) ?? 0
     }
 
+    // Hide the body_weight card until at least 2 points exist so we don't
+    // duplicate the log-weight row without a graph.
+    private var visibleCards: [InsightCard] {
+        uiState.cards.filter { $0.kind != "body_weight" || $0.spark.count >= 2 }
+    }
+
     // buildCards emits progression cards contiguously (after volume and
     // frequency, before body weight), so partitioning around that run keeps
     // the original card order.
     private var progressionCards: [InsightCard] {
-        uiState.cards.filter { progressionKinds.contains($0.kind) }
+        visibleCards.filter { progressionKinds.contains($0.kind) }
     }
 
     private var leadingCards: [InsightCard] {
-        Array(uiState.cards.prefix { !progressionKinds.contains($0.kind) })
+        Array(visibleCards.prefix { !progressionKinds.contains($0.kind) })
     }
 
     private var trailingCards: [InsightCard] {
-        uiState.cards.dropFirst(leadingCards.count).filter { !progressionKinds.contains($0.kind) }
+        visibleCards.dropFirst(leadingCards.count).filter { !progressionKinds.contains($0.kind) }
     }
 
     /// Default exercise for a new comparison card: the top eligible exercise

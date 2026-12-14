@@ -5,6 +5,10 @@ import SharedUI
 /// `ExerciseRepository`'s shared `Flow<List<Exercise>>` via SKIE.
 struct ExercisesView: View {
     var onExerciseSelected: ((Exercise) -> Void)? = nil
+    var excludedExerciseIds: Set<Int64> = []
+    var pairableSectionTitle: String? = nil
+    var pairableOptions: [PairableExerciseOption] = []
+    var onPairExisting: ((Int) -> Void)? = nil
 
     @State private var exercises: [Exercise]?
     @State private var setCountsByExercise: [Int64: Int]?
@@ -26,7 +30,8 @@ struct ExercisesView: View {
 
     private var filtered: [Exercise] {
         let matching = (exercises ?? []).filter { exercise in
-            (selectedBodyPart == nil || exercise.bodyPart == selectedBodyPart) &&
+            !excludedExerciseIds.contains(exercise.id) &&
+                (selectedBodyPart == nil || exercise.bodyPart == selectedBodyPart) &&
                 (selectedEquipment == nil || exercise.equipment == selectedEquipment) &&
                 (searchText.isEmpty || exercise.name.localizedCaseInsensitiveContains(searchText))
         }
@@ -60,8 +65,33 @@ struct ExercisesView: View {
                     ContentUnavailableView(L10n.noExercisesMatch, systemImage: "magnifyingglass")
                 } else {
                     List {
+                        if let pairTitle = pairableSectionTitle,
+                           !pairableOptions.isEmpty,
+                           let onPairExisting,
+                           searchText.isEmpty,
+                           !hasActiveFilters {
+                            Section(pairTitle) {
+                                ForEach(pairableOptions, id: \.index) { option in
+                                    Button {
+                                        onPairExisting(Int(option.index))
+                                    } label: {
+                                        ExerciseRowLabel(
+                                            exercise: option.exercise,
+                                            setCount: setCountsByExercise?[option.exercise.id] ?? 0
+                                        )
+                                    }
+                                    .foregroundStyle(.primary)
+                                }
+                            }
+                        }
                         if customFiltered.isEmpty {
-                            exerciseRows(filtered)
+                            if !pairableOptions.isEmpty {
+                                Section(L10n.supersetAllExercisesSection) {
+                                    exerciseRows(filtered)
+                                }
+                            } else {
+                                exerciseRows(filtered)
+                            }
                         } else {
                             Section(L10n.myExercises) {
                                 exerciseRows(customFiltered)
@@ -304,6 +334,104 @@ private struct ExerciseRowLabel: View {
                 Text(L10n.exerciseSetCount(setCount))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+struct SupersetExercisePickerView: View {
+    @Environment(\.dismiss) private var dismiss
+    let onSupersetSelected: (Exercise, Exercise) -> Void
+
+    @State private var firstExercise: Exercise?
+
+    var body: some View {
+        NavigationStack {
+            ExercisesView(
+                onExerciseSelected: { picked in
+                    if let first = firstExercise {
+                        if first.id != picked.id {
+                            onSupersetSelected(first, picked)
+                            dismiss()
+                        }
+                    } else {
+                        firstExercise = picked
+                    }
+                },
+                excludedExerciseIds: firstExercise.map { [$0.id] } ?? []
+            )
+            .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) {
+                        SupersetLetterBadge(letter: "A", color: SupersetStyle.tagAColor)
+                        Text(firstExercise?.name ?? L10n.supersetPickFirst)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(firstExercise != nil ? Color.primary : Color.accentColor)
+                            .lineLimit(1)
+                        Spacer()
+                        if firstExercise != nil {
+                            Button {
+                                firstExercise = nil
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    HStack(spacing: 8) {
+                        SupersetLetterBadge(letter: "B", color: SupersetStyle.tagBColor)
+                        Text(L10n.supersetPickSecond)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(firstExercise != nil ? Color.accentColor : Color.secondary)
+                            .lineLimit(1)
+                        Spacer()
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(.bar)
+            }
+            .navigationTitle(L10n.addSuperset)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.cancel) { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+struct PairSupersetPickerView: View {
+    @Environment(\.dismiss) private var dismiss
+    let exerciseA: Exercise
+    let pairableOptions: [PairableExerciseOption]
+    let pairSectionTitle: String
+    let onPairExisting: (Int) -> Void
+    let onPairNew: (Exercise) -> Void
+
+    var body: some View {
+        NavigationStack {
+            ExercisesView(
+                onExerciseSelected: { exerciseB in
+                    onPairNew(exerciseB)
+                    dismiss()
+                },
+                excludedExerciseIds: [exerciseA.id],
+                pairableSectionTitle: pairSectionTitle,
+                pairableOptions: pairableOptions,
+                onPairExisting: { indexB in
+                    onPairExisting(indexB)
+                    dismiss()
+                }
+            )
+            .navigationTitle(L10n.supersetPairWith(exerciseA.name))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.cancel) { dismiss() }
+                }
             }
         }
     }

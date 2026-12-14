@@ -14,6 +14,7 @@ class RoutineUpdateFromSessionTest {
         targetDuration: Int? = null,
         actualDuration: Int? = null,
         setType: SetType = SetType.NORMAL,
+        supersetGroup: Int? = null,
     ) = WorkoutSessionDetailEntity(
         workoutSessionId = 1L,
         workSetDetailId = null,
@@ -31,6 +32,7 @@ class RoutineUpdateFromSessionTest {
         completed = false,
         createdAt = 0L,
         updatedAt = 0L,
+        supersetGroup = supersetGroup,
     )
 
     private fun set(reps: Int?, setType: SetType = SetType.NORMAL, duration: Int? = null) =
@@ -85,5 +87,33 @@ class RoutineUpdateFromSessionTest {
             ),
         )
         assertNotEquals(routine, withExtraSet)
+    }
+
+    @Test
+    fun supersetGroupingNormalizesIdsAndDetectsChanges() {
+        val standalone = listOf(
+            RoutineTemplateExercise(1, listOf(set(8))),
+            RoutineTemplateExercise(2, listOf(set(10))),
+        )
+        val supersetted = sessionRoutineTemplate(
+            listOf(
+                detail(exerciseId = 1, position = 1, targetReps = 8, supersetGroup = 4),
+                detail(exerciseId = 2, position = 2, targetReps = 10, supersetGroup = 4),
+            ),
+        )
+        assertNotEquals(standalone, supersetted)
+        assertEquals(
+            listOf(
+                RoutineTemplateExercise(1, listOf(set(8)), supersetGroup = 1),
+                RoutineTemplateExercise(2, listOf(set(10)), supersetGroup = 1),
+            ),
+            supersetted,
+        )
+
+        // An orphaned supersetGroup with only one exercise normalizes to null.
+        val orphaned = sessionRoutineTemplate(
+            listOf(detail(exerciseId = 1, position = 1, targetReps = 8, supersetGroup = 2)),
+        )
+        assertEquals(listOf(RoutineTemplateExercise(1, listOf(set(8)), supersetGroup = null)), orphaned)
     }
 }

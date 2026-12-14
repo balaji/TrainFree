@@ -112,6 +112,7 @@ data class WorkSetEntity(
     val position: Int,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "superset_group") val supersetGroup: Int? = null,
 )
 
 @Entity(
@@ -267,6 +268,7 @@ data class WorkoutSessionDetailEntity(
     @ColumnInfo(defaultValue = "0") val completed: Boolean = false,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "superset_group") val supersetGroup: Int? = null,
 )
 
 /**

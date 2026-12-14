@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -50,11 +51,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.balaji.moonrose.trainfree.db.ExerciseDeleteError
 import dev.balaji.moonrose.trainfree.db.ExerciseRepository
 import dev.balaji.moonrose.trainfree.db.InsightsRepository
+import dev.balaji.moonrose.trainfree.db.PairableExerciseOption
 import dev.balaji.moonrose.trainfree.model.Exercise
 import dev.balaji.moonrose.trainfree.model.sortExercisesBySetCount
 import dev.balaji.moonrose.trainfree.navigation.ExerciseCreateRoute
@@ -101,12 +104,122 @@ fun ExercisesScreen(
     }
 }
 
+@Composable
+internal fun SupersetPickerSheetContent(
+    onSupersetSelected: (Exercise, Exercise) -> Unit,
+) {
+    var firstExercise by remember { mutableStateOf<Exercise?>(null) }
+
+    Column(modifier = Modifier.fillMaxHeight()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SupersetLetterBadge(letter = "A", color = SupersetTagAColor)
+            Text(
+                text = firstExercise?.name ?: stringResource(Res.string.superset_pick_first),
+                style = MaterialTheme.typography.titleSmall,
+                color = if (firstExercise != null) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (firstExercise != null) {
+                IconButton(onClick = { firstExercise = null }) {
+                    Icon(
+                        Icons.Default.Clear,
+                        contentDescription = stringResource(Res.string.clear_search),
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SupersetLetterBadge(letter = "B", color = SupersetTagBColor)
+            Text(
+                text = stringResource(Res.string.superset_pick_second),
+                style = MaterialTheme.typography.titleSmall,
+                color = if (firstExercise != null) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
+        ExercisesBody(
+            contentPadding = PaddingValues(0.dp),
+            onOpen = { picked ->
+                val currentFirst = firstExercise
+                if (currentFirst == null) {
+                    firstExercise = picked
+                } else if (currentFirst.id != picked.id) {
+                    onSupersetSelected(currentFirst, picked)
+                }
+            },
+            allowDelete = false,
+            excludedExerciseIds = setOfNotNull(firstExercise?.id),
+        )
+    }
+}
+
+@Composable
+internal fun PairSupersetSheetContent(
+    exerciseA: Exercise,
+    pairableOptions: List<PairableExerciseOption>,
+    pairSectionTitle: String,
+    onPairExisting: (Int) -> Unit,
+    onPairNew: (Exercise) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxHeight()) {
+        Text(
+            text = stringResource(Res.string.superset_pair_with, exerciseA.name),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        )
+        HorizontalDivider()
+        if (pairableOptions.isNotEmpty()) {
+            SectionHeader(pairSectionTitle)
+            pairableOptions.forEach { option ->
+                ListItem(
+                    headlineContent = { Text(option.exercise.name) },
+                    modifier = Modifier.clickable { onPairExisting(option.index) },
+                )
+            }
+            HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
+            SectionHeader(stringResource(Res.string.superset_all_exercises_section))
+        }
+        ExercisesBody(
+            contentPadding = PaddingValues(0.dp),
+            onOpen = onPairNew,
+            allowDelete = false,
+            excludedExerciseIds = setOf(exerciseA.id),
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ExercisesBody(
     contentPadding: PaddingValues,
     onOpen: (Exercise) -> Unit,
     allowDelete: Boolean = true,
+    excludedExerciseIds: Set<Long> = emptySet(),
 ) {
     val exercises by ExerciseRepository.exercises.collectAsState(initial = null)
     val setCountRows by InsightsRepository.observeCompletedSetCountsByExercise()
@@ -125,9 +238,10 @@ private fun ExercisesBody(
     val equipmentOptions = remember(exercises) {
         exercises.orEmpty().mapNotNull { it.equipment }.distinct().sorted()
     }
-    val filtered = remember(exercises, setCounts, query, selectedBodyPart, selectedEquipment) {
+    val filtered = remember(exercises, setCounts, query, selectedBodyPart, selectedEquipment, excludedExerciseIds) {
         val matching = exercises.orEmpty().filter { exercise ->
-            (selectedBodyPart == null || exercise.bodyPart == selectedBodyPart) &&
+            exercise.id !in excludedExerciseIds &&
+                (selectedBodyPart == null || exercise.bodyPart == selectedBodyPart) &&
                 (selectedEquipment == null || exercise.equipment == selectedEquipment) &&
                 (query.isBlank() || exercise.name.contains(query, ignoreCase = true))
         }

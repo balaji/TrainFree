@@ -128,6 +128,9 @@ private fun ProgressContent(
     if (uiState.cards.isEmpty()) {
         EmptyProgress(onLogWeight = { showLogWeight = true }, modifier)
     } else {
+        // Hide the body_weight card until at least 2 points exist so we don't
+        // duplicate the log-weight row without a graph.
+        val visibleCards = uiState.cards.filter { it.kind != "body_weight" || it.spark.size >= 2 }
         LazyColumn(
             modifier = modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -138,20 +141,13 @@ private fun ProgressContent(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "log_weight") {
-                LogWeightRow(
-                    latest = uiState.latestBodyWeight,
-                    unitLabel = unitLabel,
-                    onLogWeight = { showLogWeight = true },
-                )
-            }
             if (uiState.bodyPartBreakdown.isNotEmpty()) {
                 item(key = "body_parts") {
                     BodyPartBreakdownCard(uiState.bodyPartBreakdown)
                 }
             }
-            val lastProgressionIndex = uiState.cards.indexOfLast { it.kind in PROGRESSION_KINDS }
-            uiState.cards.forEachIndexed { index, card ->
+            val lastProgressionIndex = visibleCards.indexOfLast { it.kind in PROGRESSION_KINDS }
+            visibleCards.forEachIndexed { index, card ->
                 item(key = card.id) {
                     val narration = narrations[card.id]
                     if (card.kind in PROGRESSION_KINDS) {
@@ -191,6 +187,13 @@ private fun ProgressContent(
                         }
                     }
                 }
+            }
+            item(key = "log_weight") {
+                LogWeightRow(
+                    latest = uiState.latestBodyWeight,
+                    unitLabel = unitLabel,
+                    onLogWeight = { showLogWeight = true },
+                )
             }
         }
     }

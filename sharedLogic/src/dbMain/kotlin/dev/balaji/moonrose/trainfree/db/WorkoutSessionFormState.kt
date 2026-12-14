@@ -78,6 +78,7 @@ data class DraftSessionExercise(
      */
     val previousSets: List<String> = emptyList(),
     internal val previousSetRows: List<PreviousSetRow> = emptyList(),
+    val supersetGroup: Int? = null,
 ) {
     /**
      * Whether weight cells offer the plate keyboard. Barbell only for now —
@@ -109,6 +110,7 @@ data class DraftSessionExercise(
      * so the first set and sets directly after a warm-up cannot be drop sets.
      */
     fun canBeDropSet(setIndex: Int): Boolean {
+        if (supersetGroup != null) return false
         if (setIndex !in sets.indices) return false
         val prevType = sets.getOrNull(setIndex - 1)?.setType ?: return false
         return prevType == SetType.NORMAL || prevType == SetType.DROP
@@ -172,6 +174,26 @@ data class RestTimerTarget(
 const val REST_TIMER_DURATION_SECONDS = 120L
 const val REST_TIMER_DURATION_MS = REST_TIMER_DURATION_SECONDS * 1000L
 
+/** Visual block in a workout session: either a standalone [DraftSessionExercise] or a paired A+B superset. */
+data class SessionBlock(
+    val key: Long,
+    val indexA: Int,
+    val exerciseA: DraftSessionExercise,
+    val indexB: Int? = null,
+    val exerciseB: DraftSessionExercise? = null,
+    val supersetGroup: Int? = null,
+) {
+    val isSuperset: Boolean get() = exerciseB != null && indexB != null && supersetGroup != null
+
+    val roundCount: Int
+        get() = if (isSuperset) minOf(exerciseA.sets.size, exerciseB!!.sets.size) else exerciseA.sets.size
+
+    fun workingRoundNumber(roundIndex: Int): Int {
+        if (roundIndex !in 0 until roundCount) return 0
+        return (0..roundIndex).count { exerciseA.sets[it].setType == SetType.NORMAL }
+    }
+}
+
 sealed interface WorkoutSessionMode {
     data class Live(val sessionId: Long) : WorkoutSessionMode
     data class LogCompleted(val epochDay: Long) : WorkoutSessionMode
@@ -207,6 +229,223 @@ data class WorkoutSessionUiState(
     val canSaveCompleted: Boolean
         get() = !isLiveSession && !loading && !saving && hasValidSetsToSave && hasUnsavedChanges
 
+    val blocks: List<SessionBlock>
+        get() {
+            val result = mutableListOf<SessionBlock>()
+            var i = 0
+            while (i < exercises.size) {
+                val first = exercises[i]
+                val group = first.supersetGroup
+                val second = exercises.getOrNull(i + 1)
+                if (group != null && second != null && second.supersetGroup == group) {
+                    result += SessionBlock(
+                        key = first.id,
+                        indexA = i,
+                        exerciseA = first,
+                        indexB = i + 1,
+                        exerciseB = second,
+                        supersetGroup = group,
+                    )
+                    i += 2
+                } else {
+                    result += SessionBlock(
+                        key = first.id,
+                        indexA = i,
+                        exerciseA = if (group != null) first.copy(supersetGroup = null) else first,
+                    )
+                    i += 1
+                }
+            }
+            return result
+        }
+
+    fun pairableStandaloneExercises(excludingExerciseIndex: Int): List<PairableExerciseOption> {
+        val target = exercises.getOrNull(excludingExerciseIndex) ?: return emptyList()
+        if (target.supersetGroup != null) return emptyList()
+        return blocks.mapNotNull { block ->
+            if (block.isSuperset) return@mapNotNull null
+            if (block.indexA == excludingExerciseIndex) return@mapNotNull null
+            if (block.exerciseA.exercise.id == target.exercise.id) return@mapNotNull null
+            PairableExerciseOption(index = block.indexA, exercise = block.exerciseA.exercise)
+        }
+    }
+
+    internal fun supersetPartnerIndex(exerciseIndex: Int): Int? {
+        val target = exercises.getOrNull(exerciseIndex) ?: return null
+        val group = target.supersetGroup ?: return null
+        if (exercises.getOrNull(exerciseIndex + 1)?.supersetGroup == group &&
+            exercises.getOrNull(exerciseIndex - 1)?.supersetGroup != group
+        ) {
+            return exerciseIndex + 1
+        }
+        if (exercises.getOrNull(exerciseIndex - 1)?.supersetGroup == group &&
+            exercises.getOrNull(exerciseIndex - 2)?.supersetGroup != group
+        ) {
+            return exerciseIndex - 1
+        }
+        return null
+    }
+
+    private fun nextSupersetGroupId(): Int =
+        (exercises.mapNotNull { it.supersetGroup }.maxOrNull() ?: 0) + 1
+
+    internal fun addSuperset(
+        idA: Long,
+        idB: Long,
+        exerciseA: Exercise,
+        exerciseB: Exercise,
+        unit: WeightUnit,
+    ): WorkoutSessionUiState {
+        if (exerciseA.id == exerciseB.id) return this
+        val groupId = nextSupersetGroupId()
+        val exA = DraftSessionExercise(
+            id = idA,
+            exercise = exerciseA,
+            sets = listOf(DraftSessionSet(targetUnit = unit, actualUnit = unit)),
+            supersetGroup = groupId,
+        )
+        val exB = DraftSessionExercise(
+            id = idB,
+            exercise = exerciseB,
+            sets = listOf(DraftSessionSet(targetUnit = unit, actualUnit = unit)),
+            supersetGroup = groupId,
+        )
+        return copy(exercises = exercises + exA + exB)
+    }
+
+    internal fun pairWithNewExercise(
+        exerciseIndex: Int,
+        idB: Long,
+        exerciseB: Exercise,
+        unit: WeightUnit,
+    ): WorkoutSessionUiState {
+        val target = exercises.getOrNull(exerciseIndex) ?: return this
+        if (target.supersetGroup != null || target.exercise.id == exerciseB.id) return this
+        val groupId = nextSupersetGroupId()
+        val normalizedSetsA = target.sets.ifEmpty { listOf(DraftSessionSet(targetUnit = unit, actualUnit = unit)) }
+            .map { if (it.setType == SetType.DROP) it.copy(setType = SetType.NORMAL) else it }
+        val exA = target.copy(sets = normalizedSetsA, supersetGroup = groupId)
+        val exB = DraftSessionExercise(
+            id = idB,
+            exercise = exerciseB,
+            sets = normalizedSetsA.map { DraftSessionSet(setType = it.setType, targetUnit = unit, actualUnit = unit) },
+            supersetGroup = groupId,
+        )
+        val nextList = exercises.toMutableList()
+        nextList[exerciseIndex] = exA
+        nextList.add(exerciseIndex + 1, exB)
+        return copy(
+            exercises = nextList,
+            restTimer = restTimer?.takeIf { it.exerciseId != target.id },
+        )
+    }
+
+    internal fun pairWithExistingExercise(
+        indexA: Int,
+        indexB: Int,
+        unit: WeightUnit,
+    ): WorkoutSessionUiState {
+        if (indexA == indexB) return this
+        val targetA = exercises.getOrNull(indexA) ?: return this
+        val targetB = exercises.getOrNull(indexB) ?: return this
+        if (targetA.supersetGroup != null || targetB.supersetGroup != null) return this
+        if (targetA.exercise.id == targetB.exercise.id) return this
+
+        val groupId = nextSupersetGroupId()
+        val baseA = targetA.sets.ifEmpty { listOf(DraftSessionSet(targetUnit = unit, actualUnit = unit)) }
+            .map { if (it.setType == SetType.DROP) it.copy(setType = SetType.NORMAL) else it }
+        val baseB = targetB.sets.ifEmpty { listOf(DraftSessionSet(targetUnit = unit, actualUnit = unit)) }
+            .map { if (it.setType == SetType.DROP) it.copy(setType = SetType.NORMAL) else it }
+        val roundCount = maxOf(baseA.size, baseB.size)
+
+        val paddedA = List(roundCount) { idx ->
+            baseA.getOrNull(idx) ?: DraftSessionSet(setType = baseB[idx].setType, targetUnit = unit, actualUnit = unit)
+        }
+        val paddedB = List(roundCount) { idx ->
+            val setType = paddedA[idx].setType
+            (baseB.getOrNull(idx) ?: DraftSessionSet(targetUnit = unit, actualUnit = unit)).copy(setType = setType)
+        }
+
+        val exA = targetA.copy(sets = paddedA, supersetGroup = groupId)
+        val exB = targetB.copy(sets = paddedB, supersetGroup = groupId)
+
+        val nextList = exercises.toMutableList()
+        nextList[indexA] = exA
+        nextList.removeAt(indexB)
+        val insertIndex = if (indexB < indexA) indexA else indexA + 1
+        nextList.add(insertIndex, exB)
+        return copy(
+            exercises = nextList,
+            restTimer = restTimer?.takeIf { it.exerciseId != targetA.id && it.exerciseId != targetB.id },
+        )
+    }
+
+    internal fun swapSuperset(indexA: Int): WorkoutSessionUiState {
+        val partner = supersetPartnerIndex(indexA) ?: return this
+        val firstIdx = minOf(indexA, partner)
+        val secondIdx = firstIdx + 1
+        val nextList = exercises.toMutableList()
+        val oldA = nextList[firstIdx]
+        val oldB = nextList[secondIdx]
+        nextList[firstIdx] = oldB
+        nextList[secondIdx] = oldA
+        val nextTimer = restTimer?.let { timer ->
+            if (timer.exerciseId == oldB.id) timer.copy(exerciseId = oldA.id) else timer
+        }
+        return copy(exercises = nextList, restTimer = nextTimer)
+    }
+
+    internal fun separateSuperset(indexA: Int): WorkoutSessionUiState {
+        val partner = supersetPartnerIndex(indexA) ?: return this
+        val firstIdx = minOf(indexA, partner)
+        val secondIdx = firstIdx + 1
+        return copy(
+            exercises = exercises.mapIndexed { i, ex ->
+                if (i == firstIdx || i == secondIdx) ex.copy(supersetGroup = null) else ex
+            },
+        )
+    }
+
+    internal fun removeSupersetAt(indexA: Int): WorkoutSessionUiState {
+        val partner = supersetPartnerIndex(indexA) ?: return this
+        val firstIdx = minOf(indexA, partner)
+        val secondIdx = firstIdx + 1
+        val removedIds = setOf(exercises[firstIdx].id, exercises[secondIdx].id)
+        return copy(
+            exercises = exercises.filterIndexed { i, _ -> i != firstIdx && i != secondIdx },
+            restTimer = restTimer?.takeIf { it.exerciseId !in removedIds },
+        )
+    }
+
+    internal fun moveBlock(fromBlock: Int, toBlock: Int): WorkoutSessionUiState {
+        val currentBlocks = blocks
+        if (fromBlock !in currentBlocks.indices || toBlock !in currentBlocks.indices || fromBlock == toBlock) {
+            return this
+        }
+        val reordered = currentBlocks.toMutableList()
+        val moved = reordered.removeAt(fromBlock)
+        reordered.add(toBlock, moved)
+        return copy(
+            exercises = reordered.flatMap { block ->
+                if (block.isSuperset) listOf(block.exerciseA, block.exerciseB!!) else listOf(block.exerciseA)
+            },
+        )
+    }
+
+    internal fun addSetAt(exerciseIndex: Int, unit: WeightUnit): WorkoutSessionUiState {
+        exercises.getOrNull(exerciseIndex) ?: return this
+        val partner = supersetPartnerIndex(exerciseIndex)
+        return copy(
+            exercises = exercises.mapIndexed { i, ex ->
+                if (i == exerciseIndex || i == partner) {
+                    ex.copy(sets = ex.sets + DraftSessionSet(targetUnit = unit, actualUnit = unit))
+                } else {
+                    ex
+                }
+            },
+        )
+    }
+
     /** Whether the rest timer is currently attached to [exerciseId]'s [setIndex]. */
     fun isRestTimerOn(exerciseId: Long, setIndex: Int): Boolean =
         restTimer?.let { it.exerciseId == exerciseId && it.setIndex == setIndex } == true
@@ -214,6 +453,36 @@ data class WorkoutSessionUiState(
     internal fun removeSetAt(exerciseIndex: Int, setIndex: Int): WorkoutSessionUiState {
         val exercise = exercises.getOrNull(exerciseIndex) ?: return this
         if (setIndex !in exercise.sets.indices) return this
+        val partner = supersetPartnerIndex(exerciseIndex)
+        if (partner != null) {
+            val firstIdx = minOf(exerciseIndex, partner)
+            val secondIdx = firstIdx + 1
+            val exA = exercises[firstIdx]
+            val exB = exercises[secondIdx]
+            val minSize = minOf(exA.sets.size, exB.sets.size)
+            if (minSize <= 1) return removeSupersetAt(firstIdx)
+            val nextTimer = restTimer?.let { timer ->
+                if (timer.exerciseId != exB.id) {
+                    timer
+                } else {
+                    when {
+                        timer.setIndex == setIndex -> null
+                        timer.setIndex > setIndex -> timer.copy(setIndex = timer.setIndex - 1)
+                        else -> timer
+                    }
+                }
+            }
+            return copy(
+                exercises = exercises.mapIndexed { i, ex ->
+                    if (i == firstIdx || i == secondIdx) {
+                        ex.copy(sets = ex.sets.filterIndexed { idx, _ -> idx != setIndex })
+                    } else {
+                        ex
+                    }
+                },
+                restTimer = nextTimer,
+            )
+        }
         if (exercise.sets.size <= 1) return removeExerciseAt(exerciseIndex)
 
         val targetExId = exercise.id
@@ -262,7 +531,9 @@ data class WorkoutSessionUiState(
         val updated = transform(set)
         val nowCompleted = updated.completed && updated.meetsRequirements(exercise.type)
         val nextSet = updated.copy(completed = nowCompleted)
-        val nextTimer = if (!nowCompleted && isRestTimerOn(exercise.id, setIndex)) {
+        val partner = supersetPartnerIndex(exerciseIndex)
+        val timerOwnerId = if (partner != null) exercises[maxOf(exerciseIndex, partner)].id else exercise.id
+        val nextTimer = if (!nowCompleted && isRestTimerOn(timerOwnerId, setIndex)) {
             null
         } else {
             restTimer
@@ -287,6 +558,27 @@ data class WorkoutSessionUiState(
     ): WorkoutSessionUiState {
         val exercise = exercises.getOrNull(exerciseIndex) ?: return this
         val set = exercise.sets.getOrNull(setIndex) ?: return this
+        val partner = supersetPartnerIndex(exerciseIndex)
+        if (partner != null) {
+            if (setType == SetType.DROP) return this
+            val partnerEx = exercises[partner]
+            if (set.setType == setType && partnerEx.sets.getOrNull(setIndex)?.setType == setType) {
+                return this
+            }
+            return copy(
+                exercises = exercises.mapIndexed { i, ex ->
+                    if (i == exerciseIndex || i == partner) {
+                        ex.copy(
+                            sets = ex.sets.mapIndexed { sIdx, s ->
+                                if (sIdx == setIndex) s.copy(setType = setType) else s
+                            },
+                        )
+                    } else {
+                        ex
+                    }
+                },
+            )
+        }
         if (set.setType == setType) return this
         if (setType == SetType.DROP && !exercise.canBeDropSet(setIndex)) return this
 
@@ -359,17 +651,34 @@ data class WorkoutSessionUiState(
         val exercise = exercises.getOrNull(exerciseIndex) ?: return this
         val set = exercise.sets.getOrNull(setIndex) ?: return this
         val nowCompleted = !set.completed && set.meetsRequirements(exercise.type)
-        val hasRestAfter = exercise.hasRestTimerAfter(setIndex)
-        val nextTimer = when {
-            nowCompleted && !hasRestAfter -> null
-            nowCompleted -> RestTimerTarget(
-                exerciseId = exercise.id,
-                setIndex = setIndex,
-                startedAtMillis = now,
-                endsAtMillis = now + durationSeconds * 1000L,
-            )
-            isRestTimerOn(exercise.id, setIndex) -> null
-            else -> restTimer
+        val partner = supersetPartnerIndex(exerciseIndex)
+        val nextTimer = if (partner != null) {
+            val exB = exercises[maxOf(exerciseIndex, partner)]
+            val otherCompleted = exercises[partner].sets.getOrNull(setIndex)?.completed == true
+            when {
+                nowCompleted && otherCompleted -> RestTimerTarget(
+                    exerciseId = exB.id,
+                    setIndex = setIndex,
+                    startedAtMillis = now,
+                    endsAtMillis = now + durationSeconds * 1000L,
+                )
+                nowCompleted -> null
+                isRestTimerOn(exB.id, setIndex) -> null
+                else -> restTimer
+            }
+        } else {
+            val hasRestAfter = exercise.hasRestTimerAfter(setIndex)
+            when {
+                nowCompleted && !hasRestAfter -> null
+                nowCompleted -> RestTimerTarget(
+                    exerciseId = exercise.id,
+                    setIndex = setIndex,
+                    startedAtMillis = now,
+                    endsAtMillis = now + durationSeconds * 1000L,
+                )
+                isRestTimerOn(exercise.id, setIndex) -> null
+                else -> restTimer
+            }
         }
         return copy(
             exercises = exercises.mapIndexed { i, ex ->
@@ -522,9 +831,10 @@ class WorkoutSessionFormState internal constructor(
         details: List<WorkoutSessionDetailEntity>,
     ): List<DraftSessionExercise> {
         // Details arrive in flat position order with sets of the same
-        // exercise adjacent (invariant maintained by the creator + saver).
+        // (exercise, supersetGroup) adjacent (invariant maintained by creator + saver).
         val grouped = mutableListOf<DraftSessionExercise>()
         var currentExerciseId = -1L
+        var currentSupersetGroup: Int? = null
         var currentSets = mutableListOf<DraftSessionSet>()
         var currentExercise: Exercise? = null
         fun flush() {
@@ -536,14 +846,16 @@ class WorkoutSessionFormState internal constructor(
                     sets = currentSets.toList().ifEmpty {
                         listOf(DraftSessionSet(targetUnit = currentWeightUnit, actualUnit = currentWeightUnit))
                     },
+                    supersetGroup = currentSupersetGroup,
                 ),
             )
         }
-        for (detail in details) {
-            if (detail.exerciseId != currentExerciseId) {
+        for (detail in details.sortedBy { it.position }) {
+            if (detail.exerciseId != currentExerciseId || detail.supersetGroup != currentSupersetGroup) {
                 flush()
                 currentExercise = ExerciseRepository.findById(detail.exerciseId)
                 currentExerciseId = detail.exerciseId
+                currentSupersetGroup = detail.supersetGroup
                 currentSets = mutableListOf()
             }
             currentSets.add(
@@ -564,7 +876,7 @@ class WorkoutSessionFormState internal constructor(
             )
         }
         flush()
-        return grouped
+        return normalizeLoadedSessionExercises(grouped, currentWeightUnit)
     }
 
     private fun resolvedTitleForSave(rawTitle: String?): String =
@@ -631,6 +943,65 @@ class WorkoutSessionFormState internal constructor(
             ),
         )
         scheduleAutosave()
+        loadPreviousSetsAsync(draftId, exercise)
+    }
+
+    fun addSuperset(exerciseA: Exercise, exerciseB: Exercise) {
+        val idA = nextId++
+        val idB = nextId++
+        val next = _uiState.value.addSuperset(idA, idB, exerciseA, exerciseB, currentWeightUnit)
+        if (next == _uiState.value) return
+        updateState(next)
+        scheduleAutosave()
+        loadPreviousSetsAsync(idA, exerciseA)
+        loadPreviousSetsAsync(idB, exerciseB)
+    }
+
+    fun pairWithNewExercise(exerciseIndex: Int, exerciseB: Exercise) {
+        val idB = nextId++
+        val next = _uiState.value.pairWithNewExercise(exerciseIndex, idB, exerciseB, currentWeightUnit)
+        if (next == _uiState.value) return
+        updateState(next)
+        scheduleAutosave()
+        loadPreviousSetsAsync(idB, exerciseB)
+    }
+
+    fun pairWithExistingExercise(indexA: Int, indexB: Int) {
+        val next = _uiState.value.pairWithExistingExercise(indexA, indexB, currentWeightUnit)
+        if (next == _uiState.value) return
+        updateState(next)
+        scheduleAutosave()
+    }
+
+    fun swapSuperset(indexA: Int) {
+        val next = _uiState.value.swapSuperset(indexA)
+        if (next == _uiState.value) return
+        updateState(next)
+        scheduleAutosave()
+    }
+
+    fun separateSuperset(indexA: Int) {
+        val next = _uiState.value.separateSuperset(indexA)
+        if (next == _uiState.value) return
+        updateState(next)
+        scheduleAutosave()
+    }
+
+    fun removeSuperset(indexA: Int) {
+        val next = _uiState.value.removeSupersetAt(indexA)
+        if (next == _uiState.value) return
+        updateState(next)
+        scheduleAutosave()
+    }
+
+    fun moveBlock(fromBlock: Int, toBlock: Int) {
+        val next = _uiState.value.moveBlock(fromBlock, toBlock)
+        if (next == _uiState.value) return
+        updateState(next)
+        scheduleAutosave()
+    }
+
+    private fun loadPreviousSetsAsync(draftId: Long, exercise: Exercise) {
         // Previous values come from the db; fill them in once loaded.
         scope.launch {
             val rows = loadPreviousSetRows(exercise)
@@ -654,10 +1025,8 @@ class WorkoutSessionFormState internal constructor(
     }
 
     fun addSet(exerciseIndex: Int) {
-        val unit = currentWeightUnit
-        updateExercise(exerciseIndex) { ex ->
-            ex.copy(sets = ex.sets + DraftSessionSet(targetUnit = unit, actualUnit = unit))
-        }
+        updateState(_uiState.value.addSetAt(exerciseIndex, currentWeightUnit))
+        scheduleAutosave()
     }
 
     fun removeSet(exerciseIndex: Int, setIndex: Int) {
@@ -800,11 +1169,16 @@ class WorkoutSessionFormState internal constructor(
                         sets = sets,
                         previousSetRows = rows,
                         previousSets = formatPreviousSets(rows, exercise, unit),
+                        supersetGroup = ws.supersetGroup,
                     ),
                 )
             }
             if (closed || added.isEmpty()) return@launch
             val current = _uiState.value
+            val maxGroup = current.exercises.mapNotNull { it.supersetGroup }.maxOrNull() ?: 0
+            val offsetAdded = normalizeLoadedSessionExercises(added, unit).map { ex ->
+                ex.supersetGroup?.let { ex.copy(supersetGroup = it + maxGroup) } ?: ex
+            }
             if (selectedRoutineId == null && current.exercises.isEmpty()) {
                 selectedRoutineId = routineId
             }
@@ -815,7 +1189,7 @@ class WorkoutSessionFormState internal constructor(
             }
             updateState(
                 current.copy(
-                    exercises = current.exercises + added,
+                    exercises = current.exercises + offsetAdded,
                     sessionTitle = nextTitle,
                 ),
             )
@@ -947,7 +1321,7 @@ class WorkoutSessionFormState internal constructor(
         )
         AppDb.db.workoutSessionDetailDao().deleteForSession(sessionId)
         var position = 1
-        state.exercises.forEach { draft ->
+        normalizeSessionExercisesForPersistence(state.exercises).forEach { draft ->
             val sets = if (draft.sets.isEmpty()) listOf(DraftSessionSet()) else draft.sets
             sets.forEach { set ->
                 AppDb.db.workoutSessionDetailDao().insert(
@@ -958,6 +1332,7 @@ class WorkoutSessionFormState internal constructor(
                         set = set,
                         completed = set.completed,
                         now = now,
+                        supersetGroup = draft.supersetGroup,
                     ),
                 )
             }
@@ -999,6 +1374,7 @@ private data class SetSnapshot(
 
 private data class ExerciseSnapshot(
     val exerciseId: Long,
+    val supersetGroup: Int? = null,
     val sets: List<SetSnapshot>,
 )
 
@@ -1019,6 +1395,7 @@ private fun snapshotOf(
         exercises = exercises.map { ex ->
             ExerciseSnapshot(
                 exerciseId = ex.exercise.id,
+                supersetGroup = ex.supersetGroup,
                 sets = ex.sets.map { s ->
                     SetSnapshot(
                         setType = s.setType,
@@ -1039,6 +1416,7 @@ private fun buildSessionDetailEntity(
     set: DraftSessionSet,
     completed: Boolean,
     now: Long,
+    supersetGroup: Int? = null,
 ): WorkoutSessionDetailEntity {
     val actualWeight = set.rawActualWeight ?: set.actualWeight.toDoubleOrNull()
     val actualDistance = set.rawActualDistance ?: set.actualDistance.toDoubleOrNull()
@@ -1066,6 +1444,7 @@ private fun buildSessionDetailEntity(
         completed = completed,
         createdAt = now,
         updatedAt = now,
+        supersetGroup = supersetGroup,
     )
 }
 
@@ -1130,8 +1509,11 @@ internal suspend fun AppDatabase.saveCompletedWorkout(
             }
 
             var position = 1
-            filtered.forEach { (draft, sets) ->
-                sets.forEach { set ->
+            val filteredExercises = normalizeSessionExercisesForPersistence(
+                filtered.map { (draft, sets) -> draft.copy(sets = sets) },
+            )
+            filteredExercises.forEach { draft ->
+                draft.sets.forEach { set ->
                     workoutSessionDetailDao().insert(
                         buildSessionDetailEntity(
                             sessionId = targetSessionId,
@@ -1140,6 +1522,7 @@ internal suspend fun AppDatabase.saveCompletedWorkout(
                             set = set,
                             completed = true,
                             now = now,
+                            supersetGroup = draft.supersetGroup,
                         ),
                     )
                 }
@@ -1199,4 +1582,67 @@ internal fun formatPreviousSets(
             },
         ).joinToString(" ")
     }
+}
+
+internal fun normalizeLoadedSessionExercises(
+    raw: List<DraftSessionExercise>,
+    unit: WeightUnit,
+): List<DraftSessionExercise> {
+    val result = mutableListOf<DraftSessionExercise>()
+    var nextGroup = 1
+    var i = 0
+    while (i < raw.size) {
+        val first = raw[i]
+        val group = first.supersetGroup
+        val second = raw.getOrNull(i + 1)
+        if (group != null && second != null && second.supersetGroup == group) {
+            val gid = nextGroup++
+            val baseA = first.sets.ifEmpty { listOf(DraftSessionSet(targetUnit = unit, actualUnit = unit)) }
+                .map { if (it.setType == SetType.DROP) it.copy(setType = SetType.NORMAL) else it }
+            val baseB = second.sets.ifEmpty { listOf(DraftSessionSet(targetUnit = unit, actualUnit = unit)) }
+                .map { if (it.setType == SetType.DROP) it.copy(setType = SetType.NORMAL) else it }
+            val count = maxOf(baseA.size, baseB.size)
+            val paddedA = List(count) { idx ->
+                baseA.getOrNull(idx) ?: DraftSessionSet(
+                    setType = baseB[idx].setType,
+                    targetUnit = unit,
+                    actualUnit = unit,
+                )
+            }
+            val paddedB = List(count) { idx ->
+                (baseB.getOrNull(idx) ?: DraftSessionSet(targetUnit = unit, actualUnit = unit))
+                    .copy(setType = paddedA[idx].setType)
+            }
+            result += first.copy(sets = paddedA, supersetGroup = gid)
+            result += second.copy(sets = paddedB, supersetGroup = gid)
+            i += 2
+        } else {
+            result += first.copy(supersetGroup = null)
+            i += 1
+        }
+    }
+    return result
+}
+
+private fun normalizeSessionExercisesForPersistence(
+    exercises: List<DraftSessionExercise>,
+): List<DraftSessionExercise> {
+    val result = mutableListOf<DraftSessionExercise>()
+    var nextGroup = 1
+    var i = 0
+    while (i < exercises.size) {
+        val first = exercises[i]
+        val group = first.supersetGroup
+        val second = exercises.getOrNull(i + 1)
+        if (group != null && second != null && second.supersetGroup == group) {
+            val gid = nextGroup++
+            result += first.copy(supersetGroup = gid)
+            result += second.copy(supersetGroup = gid)
+            i += 2
+        } else {
+            result += first.copy(supersetGroup = null)
+            i += 1
+        }
+    }
+    return result
 }

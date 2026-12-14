@@ -78,6 +78,7 @@ enum L10n {
 
     // MARK: - Workout session / routine editor
     static let addExercise = String(localized: "add_exercise_cd", defaultValue: "Add Exercise")
+    static let addSuperset = String(localized: "add_superset", defaultValue: "Add Superset")
     static let reorderExercises = String(localized: "reorder_exercises", defaultValue: "Reorder exercises")
     static let columnSet = String(localized: "column_set", defaultValue: "SET")
     static let columnPrevious = String(localized: "column_previous", defaultValue: "PREVIOUS")
@@ -88,6 +89,7 @@ enum L10n {
     static let columnKm = String(localized: "column_km", defaultValue: "KM")
     static let columnMi = String(localized: "column_mi", defaultValue: "MI")
     static let durationPlaceholder = String(localized: "duration_placeholder", defaultValue: "h:mm")
+    static let placeholderReps = String(localized: "placeholder_reps", defaultValue: "reps")
     static let warmupMarker = String(localized: "warmup_marker", defaultValue: "W")
     static let dropsetMarker = String(localized: "dropset_marker", defaultValue: "D")
     static let setType = String(localized: "set_type", defaultValue: "Set type")
@@ -99,9 +101,28 @@ enum L10n {
     static let plateUsePlates = String(localized: "plate_use_plates", defaultValue: "Plates")
     static let platePerSide = String(localized: "plate_per_side", defaultValue: "per side")
     static let deleteExercise = String(localized: "delete_exercise", defaultValue: "Delete Exercise")
+    static let createSuperset = String(localized: "create_superset", defaultValue: "Create Superset")
+    static let swapSuperset = String(localized: "swap_superset", defaultValue: "Swap A & B")
+    static let separateSuperset = String(localized: "separate_superset", defaultValue: "Separate Superset")
+    static let deleteSuperset = String(localized: "delete_superset", defaultValue: "Delete Superset")
+    static let supersetBadge = String(localized: "superset_badge", defaultValue: "SUPERSET")
+    static func supersetTitle(_ first: String, _ second: String) -> String {
+        String(localized: "superset_title", defaultValue: "Superset: \(first) & \(second)")
+    }
+    static let supersetPickFirst = String(localized: "superset_pick_first", defaultValue: "Select Exercise A")
+    static let supersetPickSecond = String(localized: "superset_pick_second", defaultValue: "Select Exercise B")
+    static func supersetPairWith(_ name: String) -> String {
+        String(localized: "superset_pair_with", defaultValue: "Pair with \(name)")
+    }
+    static let supersetPairExistingWorkoutSection = String(localized: "superset_pair_existing_workout_section", defaultValue: "In this workout")
+    static let supersetPairExistingRoutineSection = String(localized: "superset_pair_existing_routine_section", defaultValue: "In this routine")
+    static let supersetAllExercisesSection = String(localized: "superset_all_exercises_section", defaultValue: "All exercises")
     static let routineNoExercises = String(localized: "routine_no_exercises", defaultValue: "No exercises yet. Tap Edit to add exercises.")
     static func setsByExercise(_ count: Int, _ exercise: String) -> String {
         String(localized: "sets_by_exercise", defaultValue: "\(count) x \(exercise)")
+    }
+    static func setsBySuperset(_ count: Int, _ first: String, _ second: String) -> String {
+        String(localized: "sets_by_superset", defaultValue: "\(count) x Superset: \(first) & \(second)")
     }
     // iOS-only
     static let addSet = String(localized: "add_set", defaultValue: "Add Set")

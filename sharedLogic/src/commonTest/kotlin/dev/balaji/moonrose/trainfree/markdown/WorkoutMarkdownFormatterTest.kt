@@ -153,4 +153,45 @@ class WorkoutMarkdownFormatterTest {
         assertTrue(md.contains("exercises: []"))
         assertTrue(md.contains("total_sets: 0"))
     }
+
+    @Test
+    fun formatMarkdownGroupsSupersetEntriesWhileListingAllExercisesInFrontmatter() {
+        val snapshot = MarkdownWorkoutSnapshot(
+            sessionId = 9L,
+            title = "Upper Superset",
+            performedAtMillis = 1_700_000_000_000L,
+            completedAtMillis = 1_700_000_000_000L + 30 * 60_000L,
+            dateIso = "2026-12-14",
+            programName = null,
+            routineName = null,
+            displayUnit = WeightUnit.METRIC,
+            exercises = listOf(
+                MarkdownExerciseEntry(
+                    name = "Barbell Back Squat",
+                    exerciseType = ExerciseType.STRENGTH,
+                    bodyPart = "legs",
+                    sets = listOf(
+                        MarkdownSetEntry(SetType.NORMAL, 100.0, WeightUnit.METRIC, 5, null, null),
+                    ),
+                    supersetGroup = 1,
+                ),
+                MarkdownExerciseEntry(
+                    name = "Dumbbell Bench Press",
+                    exerciseType = ExerciseType.STRENGTH,
+                    bodyPart = "chest",
+                    sets = listOf(
+                        MarkdownSetEntry(SetType.NORMAL, 30.0, WeightUnit.METRIC, 10, null, null),
+                    ),
+                    supersetGroup = 1,
+                ),
+            ),
+        )
+
+        val md = formatWorkoutMarkdown(snapshot)
+        assertTrue(md.contains("  - \"Barbell Back Squat\""))
+        assertTrue(md.contains("  - \"Dumbbell Bench Press\""))
+        assertTrue(md.contains("## Superset: Barbell Back Squat & Dumbbell Bench Press"))
+        assertTrue(md.contains("### A: Barbell Back Squat"))
+        assertTrue(md.contains("### B: Dumbbell Bench Press"))
+    }
 }

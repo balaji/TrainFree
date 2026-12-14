@@ -38,6 +38,8 @@ internal fun SetTypeCell(
     cellWidth: Dp,
     modifier: Modifier = Modifier,
     allowDropSet: Boolean = true,
+    labelOverride: String? = null,
+    normalColorOverride: Color? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val menuLabel = stringResource(Res.string.set_type)
@@ -49,7 +51,7 @@ internal fun SetTypeCell(
 
     Box(modifier = modifier) {
         Text(
-            setTypeMarker(setType) ?: "$workingSetNumber",
+            labelOverride ?: setTypeMarker(setType) ?: "$workingSetNumber",
             modifier = Modifier
                 .width(cellWidth)
                 .clickable { expanded = true }
@@ -57,7 +59,7 @@ internal fun SetTypeCell(
                 .padding(vertical = 8.dp),
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium,
-            color = setTypeColor(setType),
+            color = setTypeColor(setType, normalColorOverride),
         )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { option ->
@@ -66,7 +68,7 @@ internal fun SetTypeCell(
                         Text(
                             setTypeLabel(option),
                             color = if (option == setType) {
-                                setTypeColor(option)
+                                setTypeColor(option, normalColorOverride)
                             } else {
                                 MaterialTheme.colorScheme.onSurface
                             },
@@ -83,8 +85,8 @@ internal fun SetTypeCell(
 }
 
 @Composable
-private fun setTypeColor(setType: SetType): Color = when (setType) {
-    SetType.NORMAL -> MaterialTheme.colorScheme.onSurface
+private fun setTypeColor(setType: SetType, normalColorOverride: Color? = null): Color = when (setType) {
+    SetType.NORMAL -> normalColorOverride ?: MaterialTheme.colorScheme.onSurface
     SetType.WARMUP -> MaterialTheme.colorScheme.tertiary
     SetType.DROP -> MaterialTheme.colorScheme.secondary
 }

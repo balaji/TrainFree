@@ -58,6 +58,8 @@ struct WorkoutSessionView: View {
         sessionTitle: nil
     )
     @State private var showExercisePicker = false
+    @State private var showSupersetPicker = false
+    @State private var pairTarget: SessionPairTarget?
     @State private var selectedExerciseId: Int64?
     @State private var showRoutinePicker = false
     @State private var showDiscardConfirm = false
@@ -94,7 +96,15 @@ struct WorkoutSessionView: View {
                 ProgressView()
             }
             if reorder.activeIndex != nil {
-                ExerciseReorderOverlay(model: $reorder, names: uiState.exercises.map { $0.exercise.name })
+                ExerciseReorderOverlay(
+                    model: $reorder,
+                    names: uiState.blocks.map { block in
+                        if let exerciseB = block.exerciseB, block.isSuperset {
+                            return L10n.supersetTitle(block.exerciseA.exercise.name, exerciseB.exercise.name)
+                        }
+                        return block.exerciseA.exercise.name
+                    }
+                )
                     .transition(.opacity)
                     .zIndex(1)
             }
@@ -222,6 +232,27 @@ struct WorkoutSessionView: View {
                         Button(L10n.cancel) { showExercisePicker = false }
                     }
                 }
+            }
+        }
+        .sheet(isPresented: $showSupersetPicker) {
+            SupersetExercisePickerView { exerciseA, exerciseB in
+                formState?.addSuperset(exerciseA: exerciseA, exerciseB: exerciseB)
+            }
+        }
+        .sheet(item: $pairTarget) { target in
+            if target.id >= 0, target.id < uiState.exercises.count {
+                let source = uiState.exercises[target.id]
+                PairSupersetPickerView(
+                    exerciseA: source.exercise,
+                    pairableOptions: uiState.pairableStandaloneExercises(excludingExerciseIndex: Int32(target.id)),
+                    pairSectionTitle: L10n.supersetPairExistingWorkoutSection,
+                    onPairExisting: { indexB in
+                        formState?.pairWithExistingExercise(indexA: Int32(target.id), indexB: Int32(indexB))
+                    },
+                    onPairNew: { exerciseB in
+                        formState?.pairWithNewExercise(exerciseIndex: Int32(target.id), exerciseB: exerciseB)
+                    }
+                )
             }
         }
         .sheet(isPresented: $showRoutinePicker) {
@@ -387,68 +418,189 @@ struct WorkoutSessionView: View {
                     )
                 }
 
-                ForEach(Array(uiState.exercises.enumerated()), id: \.element.id) { exIndex, exercise in
-                    Section {
-                        SessionExerciseSection(
-                            exIndex: exIndex,
-                            exercise: exercise,
-                            formState: formState,
-                            plateKeyboard: plateKeyboard,
-                            plateNumericMode: plateNumericMode,
-                            weightUnit: weightUnit,
-                            isLiveSession: mode.isLive,
-                            restTimerSetIndex: (mode.isLive && uiState.restTimer?.exerciseId == exercise.id && restRemainingSeconds > 0)
-                                ? Int(uiState.restTimer!.setIndex)
-                                : nil,
-                            restRemainingSeconds: restRemainingSeconds,
-                            restTotalSeconds: Int(uiState.restTimer?.durationSeconds ?? WorkoutSessionFormStateKt.REST_TIMER_DURATION_SECONDS),
-                            restTimerDurationSeconds: restTimerDurationSeconds,
-                            onActivateRow: { setIdx in
-                                activeRowID = SessionSetRowID(exerciseId: exercise.id, setIndex: setIdx)
-                                focusTrigger += 1
-                            },
-                            onClearActiveRow: {
-                                activeRowID = nil
-                            }
-                        )
-                    } header: {
-                        HStack {
-                            Button {
-                                dismissKeyboard()
-                                activeRowID = nil
-                                selectedExerciseId = exercise.exercise.id
-                            } label: {
-                                Text(exercise.exercise.name)
-                                    .font(.headline)
-                                    .foregroundStyle(Color.accentColor)
-                                    .textCase(nil)
-                            }
-                            .buttonStyle(.plain)
-                            .reorderHandle(
+                let blocks = uiState.blocks
+                ForEach(Array(blocks.enumerated()), id: \.element.key) { blockIdx, block in
+                    if block.isSuperset, let exerciseB = block.exerciseB, let indexB = block.indexB {
+                        Section {
+                            SessionSupersetSection(
+                                block: block,
+                                exIndexA: Int(block.indexA),
+                                exIndexB: Int(indexB.int32Value),
+                                exerciseA: block.exerciseA,
+                                exerciseB: exerciseB,
+                                formState: formState,
+                                plateKeyboard: plateKeyboard,
+                                plateNumericMode: plateNumericMode,
+                                weightUnit: weightUnit,
+                                isLiveSession: mode.isLive,
+                                restTimerRoundIndex: (mode.isLive && uiState.restTimer?.exerciseId == exerciseB.id && restRemainingSeconds > 0)
+                                    ? Int(uiState.restTimer!.setIndex)
+                                    : nil,
+                                restRemainingSeconds: restRemainingSeconds,
+                                restTotalSeconds: Int(uiState.restTimer?.durationSeconds ?? WorkoutSessionFormStateKt.REST_TIMER_DURATION_SECONDS),
+                                restTimerDurationSeconds: restTimerDurationSeconds,
+                                onActivateRow: { rowExerciseId, roundIdx in
+                                    activeRowID = SessionSetRowID(exerciseId: rowExerciseId, setIndex: roundIdx)
+                                    focusTrigger += 1
+                                },
+                                onClearActiveRow: {
+                                    activeRowID = nil
+                                }
+                            )
+                        } header: {
+                            HStack(alignment: .top) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    SupersetPillBadge()
+                                    Button {
+                                        dismissKeyboard()
+                                        activeRowID = nil
+                                        selectedExerciseId = block.exerciseA.exercise.id
+                                    } label: {
+                                        HStack(spacing: 6) {
+                                            SupersetLetterBadge(letter: "A", color: SupersetStyle.tagAColor)
+                                            Text(block.exerciseA.exercise.name)
+                                                .font(.subheadline.weight(.semibold))
+                                                .foregroundStyle(Color.accentColor)
+                                                .textCase(nil)
+                                                .lineLimit(1)
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                    Button {
+                                        dismissKeyboard()
+                                        activeRowID = nil
+                                        selectedExerciseId = exerciseB.exercise.id
+                                    } label: {
+                                        HStack(spacing: 6) {
+                                            SupersetLetterBadge(letter: "B", color: SupersetStyle.tagBColor)
+                                            Text(exerciseB.exercise.name)
+                                                .font(.subheadline.weight(.semibold))
+                                                .foregroundStyle(Color.accentColor)
+                                                .textCase(nil)
+                                                .lineLimit(1)
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                .reorderHandle(
                                     onStart: { startY in
                                         activeRowID = nil
                                         withAnimation(.easeOut(duration: 0.15)) {
-                                            reorder.begin(index: exIndex, fingerY: startY)
+                                            reorder.begin(index: blockIdx, fingerY: startY)
                                         }
                                         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                                     },
                                     onChanged: { y in reorder.update(fingerY: y) },
                                     onEnded: { commitReorder() }
                                 )
-                            Spacer()
-                            Menu {
-                                Button(role: .destructive) {
-                                    formState.removeExercise(exerciseIndex: Int32(exIndex))
+                                Spacer()
+                                Menu {
+                                    Button {
+                                        dismissKeyboard()
+                                        activeRowID = nil
+                                        plateKeyboard?.close()
+                                        formState.swapSuperset(indexA: block.indexA)
+                                    } label: {
+                                        Label(L10n.swapSuperset, systemImage: "arrow.up.arrow.down")
+                                    }
+                                    Button {
+                                        dismissKeyboard()
+                                        activeRowID = nil
+                                        plateKeyboard?.close()
+                                        formState.separateSuperset(indexA: block.indexA)
+                                    } label: {
+                                        Label(L10n.separateSuperset, systemImage: "rectangle.split.2x1")
+                                    }
+                                    Button(role: .destructive) {
+                                        dismissKeyboard()
+                                        activeRowID = nil
+                                        plateKeyboard?.close()
+                                        formState.removeSuperset(indexA: block.indexA)
+                                    } label: {
+                                        Label(L10n.deleteSuperset, systemImage: "trash")
+                                    }
                                 } label: {
-                                    Label(L10n.deleteExercise, systemImage: "trash")
+                                    Image(systemName: "ellipsis.circle")
+                                        .foregroundStyle(.secondary)
+                                        .contentShape(Rectangle())
                                 }
-                            } label: {
-                                Image(systemName: "ellipsis.circle")
-                                    .foregroundStyle(.secondary)
-                                    // Enlarges the tap target without growing the header.
-                                    .contentShape(Rectangle())
+                                .textCase(nil)
                             }
-                            .textCase(nil)
+                        }
+                    } else {
+                        let exIndex = Int(block.indexA)
+                        let exercise = block.exerciseA
+                        Section {
+                            SessionExerciseSection(
+                                exIndex: exIndex,
+                                exercise: exercise,
+                                formState: formState,
+                                plateKeyboard: plateKeyboard,
+                                plateNumericMode: plateNumericMode,
+                                weightUnit: weightUnit,
+                                isLiveSession: mode.isLive,
+                                restTimerSetIndex: (mode.isLive && uiState.restTimer?.exerciseId == exercise.id && restRemainingSeconds > 0)
+                                    ? Int(uiState.restTimer!.setIndex)
+                                    : nil,
+                                restRemainingSeconds: restRemainingSeconds,
+                                restTotalSeconds: Int(uiState.restTimer?.durationSeconds ?? WorkoutSessionFormStateKt.REST_TIMER_DURATION_SECONDS),
+                                restTimerDurationSeconds: restTimerDurationSeconds,
+                                onActivateRow: { setIdx in
+                                    activeRowID = SessionSetRowID(exerciseId: exercise.id, setIndex: setIdx)
+                                    focusTrigger += 1
+                                },
+                                onClearActiveRow: {
+                                    activeRowID = nil
+                                }
+                            )
+                        } header: {
+                            HStack {
+                                Button {
+                                    dismissKeyboard()
+                                    activeRowID = nil
+                                    selectedExerciseId = exercise.exercise.id
+                                } label: {
+                                    Text(exercise.exercise.name)
+                                        .font(.headline)
+                                        .foregroundStyle(Color.accentColor)
+                                        .textCase(nil)
+                                }
+                                .buttonStyle(.plain)
+                                .reorderHandle(
+                                        onStart: { startY in
+                                            activeRowID = nil
+                                            withAnimation(.easeOut(duration: 0.15)) {
+                                                reorder.begin(index: blockIdx, fingerY: startY)
+                                            }
+                                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                        },
+                                        onChanged: { y in reorder.update(fingerY: y) },
+                                        onEnded: { commitReorder() }
+                                    )
+                                Spacer()
+                                Menu {
+                                    Button {
+                                        dismissKeyboard()
+                                        activeRowID = nil
+                                        plateKeyboard?.close()
+                                        pairTarget = SessionPairTarget(id: exIndex)
+                                    } label: {
+                                        Label(L10n.createSuperset, systemImage: "plus.square.on.square")
+                                    }
+                                    Button(role: .destructive) {
+                                        plateKeyboard?.close()
+                                        formState.removeExercise(exerciseIndex: Int32(exIndex))
+                                    } label: {
+                                        Label(L10n.deleteExercise, systemImage: "trash")
+                                    }
+                                } label: {
+                                    Image(systemName: "ellipsis.circle")
+                                        .foregroundStyle(.secondary)
+                                        // Enlarges the tap target without growing the header.
+                                        .contentShape(Rectangle())
+                                }
+                                .textCase(nil)
+                            }
                         }
                     }
                 }
@@ -459,6 +611,11 @@ struct WorkoutSessionView: View {
                     } label: {
                         Label(L10n.addExercise, systemImage: "plus")
                     }
+                    Button {
+                        showSupersetPicker = true
+                    } label: {
+                        Label(L10n.addSuperset, systemImage: "plus.square.on.square")
+                    }
                     if mode.allowsRoutineTemplate {
                         Button {
                             showRoutinePicker = true
@@ -468,6 +625,7 @@ struct WorkoutSessionView: View {
                     }
                 }
             }
+            .environment(\.defaultMinListRowHeight, 1)
             .scrollDisabled(reorder.activeIndex != nil)
             .onChange(of: focusTrigger) { _, _ in
                 if let activeRowID {
@@ -498,9 +656,9 @@ struct WorkoutSessionView: View {
 
     private func commitReorder() {
         if let from = reorder.activeIndex,
-           let to = reorder.targetIndex(count: uiState.exercises.count),
+           let to = reorder.targetIndex(count: uiState.blocks.count),
            from != to {
-            formState?.moveExercise(from: Int32(from), to: Int32(to))
+            formState?.moveBlock(fromBlock: Int32(from), toBlock: Int32(to))
         }
         withAnimation(.easeIn(duration: 0.2)) {
             reorder.activeIndex = nil
@@ -508,9 +666,214 @@ struct WorkoutSessionView: View {
     }
 }
 
+private struct SessionPairTarget: Identifiable {
+    let id: Int
+}
+
 private struct SessionSetRowID: Hashable {
     let exerciseId: Int64
     let setIndex: Int
+}
+
+private struct SessionSupersetSection: View {
+    let block: SessionBlock
+    let exIndexA: Int
+    let exIndexB: Int
+    let exerciseA: DraftSessionExercise
+    let exerciseB: DraftSessionExercise
+    let formState: WorkoutSessionFormState
+    let plateKeyboard: BarbellKeyboardState?
+    let plateNumericMode: Bool
+    let weightUnit: WeightUnit
+    let isLiveSession: Bool
+    let restTimerRoundIndex: Int?
+    let restRemainingSeconds: Int
+    let restTotalSeconds: Int
+    let restTimerDurationSeconds: Int
+    let onActivateRow: (Int64, Int) -> Void
+    let onClearActiveRow: () -> Void
+
+    private var sameType: Bool { exerciseA.type == exerciseB.type }
+    private var supersetRowTint: Color { Color.accentColor.opacity(0.06) }
+
+    var body: some View {
+        let roundCount = Int(block.roundCount)
+        Group {
+            HStack(spacing: 8) {
+                Text(L10n.columnSet).frame(width: 32)
+                Text(L10n.columnPrevious).frame(maxWidth: .infinity)
+                Text(weightUnit == .imperial ? L10n.columnLb : L10n.columnKg).frame(maxWidth: .infinity)
+                if sameType {
+                    ForEach(SetFieldColumns.fields(for: exerciseA.type), id: \.self) { field in
+                        Text(SetFieldColumns.label(for: field, weightUnit: weightUnit))
+                            .frame(maxWidth: .infinity)
+                    }
+                } else {
+                    Spacer().frame(maxWidth: .infinity)
+                }
+                if isLiveSession {
+                    Spacer().frame(width: 28)
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 4, trailing: 16))
+            .listRowBackground(supersetRowTint)
+
+            ForEach(0..<roundCount, id: \.self) { roundIdx in
+                let setA = exerciseA.sets[roundIdx]
+                let setB = exerciseB.sets[roundIdx]
+                let roundNum = Int(block.workingRoundNumber(roundIndex: Int32(roundIdx)))
+
+                VStack(spacing: 0) {
+                    SessionSetRow(
+                        workingSetNumber: roundNum,
+                        previous: exerciseA.previousSet(setIndex: Int32(roundIdx)),
+                        set: setA,
+                        fields: SetFieldColumns.fields(for: exerciseA.type),
+                        isLiveSession: isLiveSession,
+                        readyToComplete: exerciseA.isSetReadyToComplete(setIndex: Int32(roundIdx)),
+                        canBeDropSet: false,
+                        plateKeyboard: exerciseA.usesPlateKeyboard ? plateKeyboard : nil,
+                        plateNumericMode: plateNumericMode,
+                        labelOverride: SetFieldColumns.supersetRoundLabel(setType: setA.setType, workingRoundNumber: roundNum, tag: "A"),
+                        normalTintOverride: SupersetStyle.tagAColor,
+                        weightUnit: weightUnit,
+                        showFieldUnitPlaceholders: !sameType,
+                        setColumnWidth: 32,
+                        onOpenPlateKeypad: {
+                            onActivateRow(exerciseA.id, roundIdx)
+                            plateKeyboard?.open(
+                                exerciseIndex: Int32(exIndexA),
+                                setIndex: Int32(roundIdx),
+                                exerciseId: exerciseA.exercise.id,
+                                currentValue: setA.actualWeight
+                            )
+                        },
+                        onFieldFocused: { onActivateRow(exerciseA.id, roundIdx) },
+                        onSetTypeChange: { setType in
+                            formState.setSetType(
+                                exerciseIndex: Int32(exIndexA),
+                                setIndex: Int32(roundIdx),
+                                setType: setType
+                            )
+                        },
+                        onWeightChange: {
+                            formState.updateActualWeight(exerciseIndex: Int32(exIndexA), setIndex: Int32(roundIdx), value: $0)
+                        },
+                        onRepsChange: {
+                            formState.updateActualReps(exerciseIndex: Int32(exIndexA), setIndex: Int32(roundIdx), value: $0)
+                        },
+                        onDurationChange: {
+                            formState.updateActualDuration(exerciseIndex: Int32(exIndexA), setIndex: Int32(roundIdx), value: $0)
+                        },
+                        onDistanceChange: {
+                            formState.updateActualDistance(exerciseIndex: Int32(exIndexA), setIndex: Int32(roundIdx), value: $0)
+                        },
+                        onToggleCompleted: {
+                            dismissKeyboard()
+                            onClearActiveRow()
+                            plateKeyboard?.close()
+                            formState.toggleCompleted(exerciseIndex: Int32(exIndexA), setIndex: Int32(roundIdx))
+                        }
+                    )
+
+                    SessionSetRow(
+                        workingSetNumber: roundNum,
+                        previous: exerciseB.previousSet(setIndex: Int32(roundIdx)),
+                        set: setB,
+                        fields: SetFieldColumns.fields(for: exerciseB.type),
+                        isLiveSession: isLiveSession,
+                        readyToComplete: exerciseB.isSetReadyToComplete(setIndex: Int32(roundIdx)),
+                        canBeDropSet: false,
+                        plateKeyboard: exerciseB.usesPlateKeyboard ? plateKeyboard : nil,
+                        plateNumericMode: plateNumericMode,
+                        labelOverride: SetFieldColumns.supersetRoundLabel(setType: setB.setType, workingRoundNumber: roundNum, tag: "B"),
+                        normalTintOverride: SupersetStyle.tagBColor,
+                        weightUnit: weightUnit,
+                        showFieldUnitPlaceholders: !sameType,
+                        setColumnWidth: 32,
+                        onOpenPlateKeypad: {
+                            onActivateRow(exerciseA.id, roundIdx)
+                            plateKeyboard?.open(
+                                exerciseIndex: Int32(exIndexB),
+                                setIndex: Int32(roundIdx),
+                                exerciseId: exerciseB.exercise.id,
+                                currentValue: setB.actualWeight
+                            )
+                        },
+                        onFieldFocused: { onActivateRow(exerciseA.id, roundIdx) },
+                        onSetTypeChange: { setType in
+                            formState.setSetType(
+                                exerciseIndex: Int32(exIndexA),
+                                setIndex: Int32(roundIdx),
+                                setType: setType
+                            )
+                        },
+                        onWeightChange: {
+                            formState.updateActualWeight(exerciseIndex: Int32(exIndexB), setIndex: Int32(roundIdx), value: $0)
+                        },
+                        onRepsChange: {
+                            formState.updateActualReps(exerciseIndex: Int32(exIndexB), setIndex: Int32(roundIdx), value: $0)
+                        },
+                        onDurationChange: {
+                            formState.updateActualDuration(exerciseIndex: Int32(exIndexB), setIndex: Int32(roundIdx), value: $0)
+                        },
+                        onDistanceChange: {
+                            formState.updateActualDistance(exerciseIndex: Int32(exIndexB), setIndex: Int32(roundIdx), value: $0)
+                        },
+                        onToggleCompleted: {
+                            dismissKeyboard()
+                            onClearActiveRow()
+                            plateKeyboard?.close()
+                            formState.toggleCompleted(exerciseIndex: Int32(exIndexB), setIndex: Int32(roundIdx))
+                        }
+                    )
+
+                    if isLiveSession {
+                        if restTimerRoundIndex == roundIdx {
+                            RestTimerCountdownRow(
+                                remainingSeconds: restRemainingSeconds,
+                                totalSeconds: restTotalSeconds
+                            )
+                        } else {
+                            RestTimerIndicatorRow(
+                                durationSeconds: restTimerDurationSeconds,
+                                showLabel: true
+                            )
+                            .padding(.horizontal, 16)
+                        }
+                    }
+                }
+                .id(SessionSetRowID(exerciseId: exerciseA.id, setIndex: roundIdx))
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(supersetRowTint)
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                    Button(role: .destructive) {
+                        plateKeyboard?.close()
+                        formState.removeSet(exerciseIndex: Int32(exIndexA), setIndex: Int32(roundIdx))
+                    } label: {
+                        Label(L10n.delete, systemImage: "trash")
+                    }
+                }
+            }
+
+            Button {
+                formState.addSet(exerciseIndex: Int32(exIndexA))
+            } label: {
+                Label(L10n.addSet, systemImage: "plus")
+                    .font(.subheadline)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(Color.accentColor)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 10, trailing: 16))
+            .listRowBackground(supersetRowTint)
+        }
+    }
 }
 
 private struct SessionExerciseSection: View {
@@ -556,88 +919,90 @@ private struct SessionExerciseSection: View {
             .font(.caption)
             .foregroundStyle(.secondary)
             .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 4, trailing: 16))
 
             ForEach(Array(exercise.sets.enumerated()), id: \.offset) { setIdx, set in
-                SessionSetRow(
-                    workingSetNumber: workingSetNumber(setIdx),
-                    previous: previousLabel(setIdx),
-                    set: set,
-                    fields: fields,
-                    isLiveSession: isLiveSession,
-                    readyToComplete: exercise.isSetReadyToComplete(setIndex: Int32(setIdx)),
-                    canBeDropSet: exercise.canBeDropSet(setIndex: Int32(setIdx)),
-                    plateKeyboard: exercise.usesPlateKeyboard ? plateKeyboard : nil,
-                    plateNumericMode: plateNumericMode,
-                    onOpenPlateKeypad: {
-                        onActivateRow(setIdx)
-                        plateKeyboard?.open(
-                            exerciseIndex: Int32(exIndex),
-                            setIndex: Int32(setIdx),
-                            exerciseId: exercise.exercise.id,
-                            currentValue: set.actualWeight
-                        )
-                    },
-                    onFieldFocused: {
-                        onActivateRow(setIdx)
-                    },
-                    onSetTypeChange: { setType in
-                        formState.setSetType(
-                            exerciseIndex: Int32(exIndex),
-                            setIndex: Int32(setIdx),
-                            setType: setType
-                        )
-                    },
-                    onWeightChange: {
-                        formState.updateActualWeight(exerciseIndex: Int32(exIndex), setIndex: Int32(setIdx), value: $0)
-                    },
-                    onRepsChange: {
-                        formState.updateActualReps(exerciseIndex: Int32(exIndex), setIndex: Int32(setIdx), value: $0)
-                    },
-                    onDurationChange: {
-                        formState.updateActualDuration(
-                            exerciseIndex: Int32(exIndex),
-                            setIndex: Int32(setIdx),
-                            value: $0
-                        )
-                    },
-                    onDistanceChange: {
-                        formState.updateActualDistance(
-                            exerciseIndex: Int32(exIndex),
-                            setIndex: Int32(setIdx),
-                            value: $0
-                        )
-                    },
-                    onToggleCompleted: {
-                        dismissKeyboard()
-                        onClearActiveRow()
-                        plateKeyboard?.close()
-                        formState.toggleCompleted(exerciseIndex: Int32(exIndex), setIndex: Int32(setIdx))
+                VStack(spacing: 0) {
+                    SessionSetRow(
+                        workingSetNumber: workingSetNumber(setIdx),
+                        previous: previousLabel(setIdx),
+                        set: set,
+                        fields: fields,
+                        isLiveSession: isLiveSession,
+                        readyToComplete: exercise.isSetReadyToComplete(setIndex: Int32(setIdx)),
+                        canBeDropSet: exercise.canBeDropSet(setIndex: Int32(setIdx)),
+                        plateKeyboard: exercise.usesPlateKeyboard ? plateKeyboard : nil,
+                        plateNumericMode: plateNumericMode,
+                        onOpenPlateKeypad: {
+                            onActivateRow(setIdx)
+                            plateKeyboard?.open(
+                                exerciseIndex: Int32(exIndex),
+                                setIndex: Int32(setIdx),
+                                exerciseId: exercise.exercise.id,
+                                currentValue: set.actualWeight
+                            )
+                        },
+                        onFieldFocused: {
+                            onActivateRow(setIdx)
+                        },
+                        onSetTypeChange: { setType in
+                            formState.setSetType(
+                                exerciseIndex: Int32(exIndex),
+                                setIndex: Int32(setIdx),
+                                setType: setType
+                            )
+                        },
+                        onWeightChange: {
+                            formState.updateActualWeight(exerciseIndex: Int32(exIndex), setIndex: Int32(setIdx), value: $0)
+                        },
+                        onRepsChange: {
+                            formState.updateActualReps(exerciseIndex: Int32(exIndex), setIndex: Int32(setIdx), value: $0)
+                        },
+                        onDurationChange: {
+                            formState.updateActualDuration(
+                                exerciseIndex: Int32(exIndex),
+                                setIndex: Int32(setIdx),
+                                value: $0
+                            )
+                        },
+                        onDistanceChange: {
+                            formState.updateActualDistance(
+                                exerciseIndex: Int32(exIndex),
+                                setIndex: Int32(setIdx),
+                                value: $0
+                            )
+                        },
+                        onToggleCompleted: {
+                            dismissKeyboard()
+                            onClearActiveRow()
+                            plateKeyboard?.close()
+                            formState.toggleCompleted(exerciseIndex: Int32(exIndex), setIndex: Int32(setIdx))
+                        }
+                    )
+
+                    if isLiveSession {
+                        if restTimerSetIndex == setIdx {
+                            RestTimerCountdownRow(
+                                remainingSeconds: restRemainingSeconds,
+                                totalSeconds: restTotalSeconds
+                            )
+                        } else {
+                            RestTimerIndicatorRow(
+                                durationSeconds: restTimerDurationSeconds,
+                                showLabel: exercise.hasRestTimerAfter(setIndex: Int32(setIdx))
+                            )
+                            .padding(.horizontal, 16)
+                        }
                     }
-                )
+                }
                 .id(SessionSetRowID(exerciseId: exercise.id, setIndex: setIdx))
                 .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets())
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     Button(role: .destructive) {
                         formState.removeSet(exerciseIndex: Int32(exIndex), setIndex: Int32(setIdx))
                     } label: {
                         Label(L10n.delete, systemImage: "trash")
-                    }
-                }
-
-                if isLiveSession {
-                    if restTimerSetIndex == setIdx {
-                        RestTimerCountdownRow(
-                            remainingSeconds: restRemainingSeconds,
-                            totalSeconds: restTotalSeconds
-                        )
-                            .listRowSeparator(.hidden)
-                    } else {
-                        RestTimerIndicatorRow(
-                            durationSeconds: restTimerDurationSeconds,
-                            showLabel: exercise.hasRestTimerAfter(setIndex: Int32(setIdx))
-                        )
-                            .listRowSeparator(.hidden)
-                            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                     }
                 }
             }
@@ -652,6 +1017,7 @@ private struct SessionExerciseSection: View {
             .buttonStyle(.borderless)
             .foregroundStyle(Color.accentColor)
             .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 10, trailing: 16))
         }
     }
 }
@@ -674,6 +1040,11 @@ private struct SessionSetRow: View {
     /// custom plate keyboard.
     let plateKeyboard: BarbellKeyboardState?
     let plateNumericMode: Bool
+    var labelOverride: String? = nil
+    var normalTintOverride: Color? = nil
+    var weightUnit: WeightUnit = .metric
+    var showFieldUnitPlaceholders: Bool = false
+    var setColumnWidth: CGFloat = 28
     let onOpenPlateKeypad: () -> Void
     let onFieldFocused: () -> Void
     let onSetTypeChange: (SetType) -> Void
@@ -696,8 +1067,10 @@ private struct SessionSetRow: View {
             SetTypeCell(
                 setType: set.setType,
                 workingSetNumber: workingSetNumber,
-                width: 28,
+                width: setColumnWidth,
                 allowDropSet: canBeDropSet,
+                labelOverride: labelOverride,
+                normalTintOverride: normalTintOverride,
                 onSetTypeChange: onSetTypeChange
             )
 
@@ -755,7 +1128,9 @@ private struct SessionSetRow: View {
             }
         }
         .scaleEffect(pop ? 1.04 : 1)
-        .listRowBackground(completedRowBackground)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 4)
+        .background(completedRowBackground ?? Color.clear)
         .onChange(of: focusedColumn) { _, newValue in
             if newValue != nil {
                 onFieldFocused()
@@ -785,11 +1160,12 @@ private struct SessionSetRow: View {
     /// suffices; the routine's target shows as the placeholder.
     @ViewBuilder
     private func fieldInput(_ field: SetField) -> some View {
+        let hint = showFieldUnitPlaceholders ? SetFieldColumns.hintPlaceholder(for: field, weightUnit: weightUnit) : nil
         switch field {
         case .duration:
             actualBox(
                 field: field,
-                placeholder: set.targetDuration.isEmpty ? L10n.durationPlaceholder : set.targetDuration,
+                placeholder: set.targetDuration.isEmpty ? (hint ?? L10n.durationPlaceholder) : set.targetDuration,
                 value: set.actualDuration,
                 keyboard: .numberPad,
                 onChange: onDurationChange
@@ -797,7 +1173,7 @@ private struct SessionSetRow: View {
         case .distance:
             actualBox(
                 field: field,
-                placeholder: set.targetDistance.isEmpty ? "0" : set.targetDistance,
+                placeholder: set.targetDistance.isEmpty ? (hint ?? "0") : set.targetDistance,
                 value: set.actualDistance,
                 keyboard: .decimalPad,
                 onChange: onDistanceChange
@@ -805,7 +1181,7 @@ private struct SessionSetRow: View {
         default:
             actualBox(
                 field: field,
-                placeholder: set.targetReps.isEmpty ? "0" : set.targetReps,
+                placeholder: set.targetReps.isEmpty ? (hint ?? "0") : set.targetReps,
                 value: set.actualReps,
                 keyboard: .numberPad,
                 onChange: onRepsChange
@@ -865,8 +1241,9 @@ private struct RestTimerCountdownRow: View {
                 .progressViewStyle(.linear)
                 .tint(Color.accentColor)
         }
-        .padding(.vertical, 4)
-        .listRowBackground(Color.green.opacity(0.08))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(Color.green.opacity(0.08))
     }
 }
 

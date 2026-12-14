@@ -20,6 +20,7 @@ data class MarkdownExerciseEntry(
     val exerciseType: ExerciseType,
     val bodyPart: String?,
     val sets: List<MarkdownSetEntry>,
+    val supersetGroup: Int? = null,
 )
 
 data class MarkdownWorkoutSnapshot(
@@ -129,11 +130,30 @@ fun formatWorkoutMarkdown(snapshot: MarkdownWorkoutSnapshot): String {
         }
         appendLine(metaParts.joinToString(" · "))
 
-        for (exercise in snapshot.exercises) {
-            appendLine()
-            appendLine("## ${exercise.name}")
-            appendLine()
-            appendExerciseTable(this, exercise, snapshot.displayUnit)
+        var idx = 0
+        while (idx < snapshot.exercises.size) {
+            val first = snapshot.exercises[idx]
+            val group = first.supersetGroup
+            val second = snapshot.exercises.getOrNull(idx + 1)
+            if (group != null && second != null && second.supersetGroup == group) {
+                appendLine()
+                appendLine("## Superset: ${first.name} & ${second.name}")
+                appendLine()
+                appendLine("### A: ${first.name}")
+                appendLine()
+                appendExerciseTable(this, first, snapshot.displayUnit)
+                appendLine()
+                appendLine("### B: ${second.name}")
+                appendLine()
+                appendExerciseTable(this, second, snapshot.displayUnit)
+                idx += 2
+            } else {
+                appendLine()
+                appendLine("## ${first.name}")
+                appendLine()
+                appendExerciseTable(this, first, snapshot.displayUnit)
+                idx += 1
+            }
         }
     }
 }

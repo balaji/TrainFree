@@ -86,12 +86,28 @@ internal val MIGRATION_21_22 = object : Migration(21, 22) {
     }
 }
 
+internal val MIGRATION_22_23 = object : Migration(22, 23) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `work_sets` ADD COLUMN `superset_group` INTEGER")
+        connection.execSQL("ALTER TABLE `workout_session_details` ADD COLUMN `superset_group` INTEGER")
+    }
+}
+
+internal val ALL_MIGRATIONS = arrayOf(
+    MIGRATION_17_18,
+    MIGRATION_18_19,
+    MIGRATION_19_20,
+    MIGRATION_20_21,
+    MIGRATION_21_22,
+    MIGRATION_22_23,
+)
+
 fun createDatabase(): AppDatabase =
     databaseBuilder()
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
         .addCallback(ExerciseSeedCallback)
-        .addMigrations(MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22)
+        .addMigrations(*ALL_MIGRATIONS)
         // Pre-release safety net for schema history older than v17.
         .fallbackToDestructiveMigration(dropAllTables = true)
         .build()

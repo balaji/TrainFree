@@ -38,7 +38,7 @@ class Migration19To20Test {
         val db = Room.databaseBuilder<AppDatabase>(name = dbPath)
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.Default)
-            .addMigrations(MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20)
+            .addMigrations(*ALL_MIGRATIONS)
             .build()
 
         try {

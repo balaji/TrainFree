@@ -304,4 +304,47 @@ class BackupRepositoryTest {
         val exported = entities.toBackupUserSettings()
         assertEquals(listOf(SETTING_WEIGHT_UNIT), exported.map { it.key })
     }
+
+    @Test
+    fun backupRoundTripPreservesSupersetGroupAndDefaultsLegacyNull() {
+        val backup = sampleBackup().copy(
+            workSets = listOf(
+                BackupWorkSet(
+                    id = 3L,
+                    routineId = 2L,
+                    exerciseId = 10L,
+                    position = 1,
+                    createdAt = 1_000L,
+                    updatedAt = 1_000L,
+                    supersetGroup = 1,
+                ),
+            ),
+            workoutSessionDetails = listOf(
+                BackupWorkoutSessionDetail(
+                    id = 7L,
+                    workoutSessionId = 5L,
+                    workSetDetailId = 4L,
+                    exerciseId = 10L,
+                    position = 1,
+                    actualWeight = 100.0,
+                    actualReps = 5,
+                    completed = true,
+                    createdAt = 3_000L,
+                    updatedAt = 4_000L,
+                    supersetGroup = 1,
+                ),
+            ),
+        )
+        val json = encodeBackupJson(backup)
+        val (decoded, error) = parseAndValidateBackup(json)
+        assertNull(error)
+        assertEquals(1, decoded!!.workSets.single().supersetGroup)
+        assertEquals(1, decoded.workoutSessionDetails.single().supersetGroup)
+
+        // Legacy backup JSON without superset_group decodes with null.
+        val legacyJson = encodeBackupJson(sampleBackup())
+        val (decodedLegacy, legacyError) = parseAndValidateBackup(legacyJson)
+        assertNull(legacyError)
+        assertNull(decodedLegacy!!.workSets.single().supersetGroup)
+    }
 }
