@@ -11,6 +11,7 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -94,6 +95,7 @@ internal data class BackupWorkSet(
     val position: Int,
     val createdAt: Long,
     val updatedAt: Long,
+    @SerialName("superset_group") val supersetGroup: Int? = null,
 )
 
 @Serializable
@@ -143,6 +145,7 @@ internal data class BackupWorkoutSessionDetail(
     val completed: Boolean = false,
     val createdAt: Long,
     val updatedAt: Long,
+    @SerialName("superset_group") val supersetGroup: Int? = null,
 )
 
 @Serializable
@@ -383,6 +386,7 @@ internal suspend fun AppDatabase.exportBackup(exportedAt: Long = nowMillis()): T
             position = it.position,
             createdAt = it.createdAt,
             updatedAt = it.updatedAt,
+            supersetGroup = it.supersetGroup,
         )
     }
     val workSetDetails = workSetDetailDao().getAll().map {
@@ -432,6 +436,7 @@ internal suspend fun AppDatabase.exportBackup(exportedAt: Long = nowMillis()): T
             completed = it.completed,
             createdAt = it.createdAt,
             updatedAt = it.updatedAt,
+            supersetGroup = it.supersetGroup,
         )
     }
     val bodyMetrics = bodyMetricDao().getAll().map {
@@ -561,6 +566,7 @@ internal suspend fun AppDatabase.importBackup(backup: TrainFreeBackup) {
                         position = workSet.position,
                         createdAt = workSet.createdAt,
                         updatedAt = workSet.updatedAt,
+                        supersetGroup = workSet.supersetGroup,
                     ),
                 )
             }
@@ -619,6 +625,7 @@ internal suspend fun AppDatabase.importBackup(backup: TrainFreeBackup) {
                         completed = detail.completed,
                         createdAt = detail.createdAt,
                         updatedAt = detail.updatedAt,
+                        supersetGroup = detail.supersetGroup,
                     ),
                 )
             }

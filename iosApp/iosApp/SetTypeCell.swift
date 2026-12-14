@@ -10,6 +10,8 @@ struct SetTypeCell: View {
     let workingSetNumber: Int
     let width: CGFloat
     var allowDropSet: Bool = true
+    var labelOverride: String? = nil
+    var normalTintOverride: Color? = nil
     let onSetTypeChange: (SetType) -> Void
 
     /// Listed explicitly rather than read off the Kotlin enum, which doesn't
@@ -37,19 +39,19 @@ struct SetTypeCell: View {
                 }
             }
         } label: {
-            Text(L10n.setTypeMarker(setType) ?? "\(workingSetNumber)")
-                .foregroundStyle(Self.tint(setType))
+            Text(labelOverride ?? L10n.setTypeMarker(setType) ?? "\(workingSetNumber)")
+                .foregroundStyle(Self.tint(setType, normalTintOverride: normalTintOverride))
                 .frame(width: width)
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(L10n.setType)
     }
 
-    private static func tint(_ setType: SetType) -> Color {
+    private static func tint(_ setType: SetType, normalTintOverride: Color? = nil) -> Color {
         switch setType {
         case .warmup: return .orange
         case .drop: return .purple
-        default: return .secondary
+        default: return normalTintOverride ?? .secondary
         }
     }
 }

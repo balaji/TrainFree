@@ -49,7 +49,9 @@ import dev.balaji.moonrose.trainfree.chat.ChatSeedContext
 import dev.balaji.moonrose.trainfree.db.DayDetailState
 import dev.balaji.moonrose.trainfree.db.DayDetailUiState
 import dev.balaji.moonrose.trainfree.db.DaySession
+import dev.balaji.moonrose.trainfree.db.DaySessionBlock
 import dev.balaji.moonrose.trainfree.db.DaySessionExercise
+import dev.balaji.moonrose.trainfree.db.DaySessionSet
 import dev.balaji.moonrose.trainfree.db.filterWorkoutTitle
 import dev.balaji.moonrose.trainfree.model.SetType
 import dev.balaji.moonrose.trainfree.model.WeightUnit
@@ -263,10 +265,44 @@ private fun SessionSummaryCard(
                 )
             }
         }
-        session.exercises.forEach { exercise ->
-            ExerciseSummaryRow(exercise, weightUnit)
+        session.blocks.forEach { block ->
+            if (block.isSuperset) {
+                SupersetSummaryRow(block, weightUnit)
+            } else {
+                ExerciseSummaryRow(block.exerciseA, weightUnit)
+            }
         }
         HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+@Composable
+private fun SupersetSummaryRow(block: DaySessionBlock, weightUnit: WeightUnit) {
+    val exerciseA = block.exerciseA
+    val exerciseB = block.exerciseB ?: return
+    val roundCount = minOf(exerciseA.sets.size, exerciseB.sets.size)
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            stringResource(Res.string.superset_title, exerciseA.name, exerciseB.name),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        var workingRoundNumber = 0
+        for (idx in 0 until roundCount) {
+            val setA = exerciseA.sets[idx]
+            val setB = exerciseB.sets[idx]
+            if (setA.setType == SetType.NORMAL) workingRoundNumber++
+            DaySetSummaryLine(
+                label = supersetRoundSetLabel(setA.setType, workingRoundNumber, "A"),
+                set = setA,
+                weightUnit = weightUnit,
+            )
+            DaySetSummaryLine(
+                label = supersetRoundSetLabel(setB.setType, workingRoundNumber, "B"),
+                set = setB,
+                weightUnit = weightUnit,
+            )
+        }
     }
 }
 
@@ -281,35 +317,45 @@ internal fun ExerciseSummaryRow(exercise: DaySessionExercise, weightUnit: Weight
         var workingSetNumber = 0
         exercise.sets.forEach { set ->
             if (set.setType == SetType.NORMAL) workingSetNumber++
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    if (set.setType == SetType.NORMAL) {
-                        stringResource(Res.string.set_number, workingSetNumber)
-                    } else {
-                        setTypeLabel(set.setType)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                val weight = set.actualWeight.ifBlank { set.targetWeight }
-                val reps = set.actualReps.ifBlank { set.targetReps }
-                val duration = set.actualDuration.ifBlank { set.targetDuration }
-                val distance = set.actualDistance.ifBlank { set.targetDistance }
-                val weightRes = if (weightUnit == WeightUnit.METRIC) Res.string.weight_kg_value else Res.string.weight_lb_value
-                val distanceRes = if (weightUnit == WeightUnit.METRIC) Res.string.distance_km_value else Res.string.distance_mi_value
-                Text(
-                    listOfNotNull(
-                        weight.takeIf { it.isNotBlank() }?.let { stringResource(weightRes, it) },
-                        reps.takeIf { it.isNotBlank() }?.let { stringResource(Res.string.reps_value, it) },
-                        duration.takeIf { it.isNotBlank() }?.let { stringResource(Res.string.duration_value, it) },
-                        distance.takeIf { it.isNotBlank() }?.let { stringResource(distanceRes, it) },
-                    ).joinToString(" · ").ifBlank { "—" },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.End,
-                )
+            val label = if (set.setType == SetType.NORMAL) {
+                stringResource(Res.string.set_number, workingSetNumber)
+            } else {
+                setTypeLabel(set.setType)
             }
+            DaySetSummaryLine(label = label, set = set, weightUnit = weightUnit)
         }
+    }
+}
+
+@Composable
+private fun DaySetSummaryLine(
+    label: String,
+    set: DaySessionSet,
+    weightUnit: WeightUnit,
+) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        val weight = set.actualWeight.ifBlank { set.targetWeight }
+        val reps = set.actualReps.ifBlank { set.targetReps }
+        val duration = set.actualDuration.ifBlank { set.targetDuration }
+        val distance = set.actualDistance.ifBlank { set.targetDistance }
+        val weightRes = if (weightUnit == WeightUnit.METRIC) Res.string.weight_kg_value else Res.string.weight_lb_value
+        val distanceRes = if (weightUnit == WeightUnit.METRIC) Res.string.distance_km_value else Res.string.distance_mi_value
+        Text(
+            listOfNotNull(
+                weight.takeIf { it.isNotBlank() }?.let { stringResource(weightRes, it) },
+                reps.takeIf { it.isNotBlank() }?.let { stringResource(Res.string.reps_value, it) },
+                duration.takeIf { it.isNotBlank() }?.let { stringResource(Res.string.duration_value, it) },
+                distance.takeIf { it.isNotBlank() }?.let { stringResource(distanceRes, it) },
+            ).joinToString(" · ").ifBlank { "—" },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.End,
+        )
     }
 }

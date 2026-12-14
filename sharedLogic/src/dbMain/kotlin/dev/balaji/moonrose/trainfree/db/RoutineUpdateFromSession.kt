@@ -19,30 +19,31 @@ internal data class RoutineTemplateSet(
 internal data class RoutineTemplateExercise(
     val exerciseId: Long,
     val sets: List<RoutineTemplateSet>,
+    val supersetGroup: Int? = null,
 )
 
 /**
- * Groups a session's details (flat, position ordered, same-exercise rows
+ * Groups a session's details (flat, position ordered, same-exercise/group rows
  * adjacent) into the routine structure the user ended the workout with.
  * Reps/duration prefer what was logged and fall back to the routine target,
  * so a set the user left untouched keeps its prescribed value.
  */
 internal fun sessionRoutineTemplate(details: List<WorkoutSessionDetailEntity>): List<RoutineTemplateExercise> {
-    val result = mutableListOf<RoutineTemplateExercise>()
+    val raw = mutableListOf<RoutineTemplateExercise>()
     for (detail in details.sortedBy { it.position }) {
         val set = RoutineTemplateSet(
             setType = detail.setType,
             reps = detail.actualReps ?: detail.targetReps,
             durationSeconds = detail.actualDuration ?: detail.targetDuration,
         )
-        val last = result.lastOrNull()
-        if (last != null && last.exerciseId == detail.exerciseId) {
-            result[result.lastIndex] = last.copy(sets = last.sets + set)
+        val last = raw.lastOrNull()
+        if (last != null && last.exerciseId == detail.exerciseId && last.supersetGroup == detail.supersetGroup) {
+            raw[raw.lastIndex] = last.copy(sets = last.sets + set)
         } else {
-            result += RoutineTemplateExercise(detail.exerciseId, listOf(set))
+            raw += RoutineTemplateExercise(detail.exerciseId, listOf(set), detail.supersetGroup)
         }
     }
-    return result
+    return normalizeTemplateSupersetGroups(raw)
 }
 
 /**
@@ -50,8 +51,8 @@ internal fun sessionRoutineTemplate(details: List<WorkoutSessionDetailEntity>): 
  * A work set with no details becomes one blank normal set, mirroring the
  * single empty logging row `startFromRoutine` creates for it.
  */
-internal suspend fun AppDatabase.routineTemplate(routineId: Long): List<RoutineTemplateExercise> =
-    workSetDao().getForRoutine(routineId).map { ws ->
+internal suspend fun AppDatabase.routineTemplate(routineId: Long): List<RoutineTemplateExercise> {
+    val raw = workSetDao().getForRoutine(routineId).map { ws ->
         val details = workSetDetailDao().getForWorkSet(ws.id)
         RoutineTemplateExercise(
             exerciseId = ws.exerciseId,
@@ -60,8 +61,34 @@ internal suspend fun AppDatabase.routineTemplate(routineId: Long): List<RoutineT
             } else {
                 details.map { RoutineTemplateSet(it.setType, it.targetReps, it.targetDuration) }
             },
+            supersetGroup = ws.supersetGroup,
         )
     }
+    return normalizeTemplateSupersetGroups(raw)
+}
+
+private fun normalizeTemplateSupersetGroups(
+    entries: List<RoutineTemplateExercise>,
+): List<RoutineTemplateExercise> {
+    val normalized = mutableListOf<RoutineTemplateExercise>()
+    var nextGroup = 1
+    var i = 0
+    while (i < entries.size) {
+        val first = entries[i]
+        val group = first.supersetGroup
+        val second = entries.getOrNull(i + 1)
+        if (group != null && second != null && second.supersetGroup == group) {
+            val gid = nextGroup++
+            normalized += first.copy(supersetGroup = gid)
+            normalized += second.copy(supersetGroup = gid)
+            i += 2
+        } else {
+            normalized += first.copy(supersetGroup = null)
+            i += 1
+        }
+    }
+    return normalized
+}
 
 /**
  * Replaces [routineId]'s exercises and sets with [template] in one
@@ -86,6 +113,7 @@ internal suspend fun AppDatabase.replaceRoutineStructure(
                         position = wsIdx + 1,
                         createdAt = now,
                         updatedAt = now,
+                        supersetGroup = exercise.supersetGroup,
                     ),
                 )
                 exercise.sets.forEachIndexed { setIdx, set ->

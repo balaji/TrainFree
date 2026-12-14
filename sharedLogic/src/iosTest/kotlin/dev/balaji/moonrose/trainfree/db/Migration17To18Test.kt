@@ -193,7 +193,7 @@ class Migration17To18Test {
         Room.databaseBuilder<AppDatabase>(name = dbPath)
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.Default)
-            .addMigrations(MIGRATION_17_18)
+            .addMigrations(*ALL_MIGRATIONS)
             // Deliberately NO fallbackToDestructiveMigration: Room validates the
             // migrated schema against 18.json and throws on any mismatch.
             .build()

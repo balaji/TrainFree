@@ -33,6 +33,7 @@ data class DraftWorkSet(
     val id: Long,
     val exercise: Exercise,
     val sets: List<DraftSet> = listOf(DraftSet()),
+    val supersetGroup: Int? = null,
 ) {
     /** Which measured fields this exercise's sets take; unrecognized types fall back to strength (reps). */
     val type: ExerciseType get() = ExerciseType.fromValue(exercise.exerciseType) ?: ExerciseType.STRENGTH
@@ -53,9 +54,39 @@ data class DraftWorkSet(
      * so the first set and sets directly after a warm-up cannot be drop sets.
      */
     fun canBeDropSet(setIndex: Int): Boolean {
+        if (supersetGroup != null) return false
         if (setIndex !in sets.indices) return false
         val prevType = sets.getOrNull(setIndex - 1)?.setType ?: return false
         return prevType == SetType.NORMAL || prevType == SetType.DROP
+    }
+}
+
+/** Standalone exercise option offered when pairing an existing exercise into a superset. */
+data class PairableExerciseOption(
+    val index: Int,
+    val exercise: Exercise,
+)
+
+/** Visual block in a routine: either a standalone [DraftWorkSet] or a paired A+B superset. */
+data class RoutineBlock(
+    val key: Long,
+    val indexA: Int,
+    val workSetA: DraftWorkSet,
+    val indexB: Int? = null,
+    val workSetB: DraftWorkSet? = null,
+    val supersetGroup: Int? = null,
+) {
+    val isSuperset: Boolean get() = workSetB != null && indexB != null && supersetGroup != null
+
+    val roundCount: Int
+        get() = if (isSuperset) minOf(workSetA.sets.size, workSetB!!.sets.size) else workSetA.sets.size
+
+    val workingRoundCount: Int
+        get() = (0 until roundCount).count { workSetA.sets[it].setType == SetType.NORMAL }
+
+    fun workingRoundNumber(roundIndex: Int): Int {
+        if (roundIndex !in 0 until roundCount) return 0
+        return (0..roundIndex).count { workSetA.sets[it].setType == SetType.NORMAL }
     }
 }
 
@@ -65,6 +96,212 @@ data class RoutineDetailUiState(
     val workSets: List<DraftWorkSet> = emptyList(),
     val saving: Boolean = false,
 ) {
+    val blocks: List<RoutineBlock>
+        get() {
+            val result = mutableListOf<RoutineBlock>()
+            var i = 0
+            while (i < workSets.size) {
+                val first = workSets[i]
+                val group = first.supersetGroup
+                val second = workSets.getOrNull(i + 1)
+                if (group != null && second != null && second.supersetGroup == group) {
+                    result += RoutineBlock(
+                        key = first.id,
+                        indexA = i,
+                        workSetA = first,
+                        indexB = i + 1,
+                        workSetB = second,
+                        supersetGroup = group,
+                    )
+                    i += 2
+                } else {
+                    result += RoutineBlock(
+                        key = first.id,
+                        indexA = i,
+                        workSetA = if (group != null) first.copy(supersetGroup = null) else first,
+                    )
+                    i += 1
+                }
+            }
+            return result
+        }
+
+    fun pairableStandaloneWorkSets(excludingWorkSetIndex: Int): List<PairableExerciseOption> {
+        val target = workSets.getOrNull(excludingWorkSetIndex) ?: return emptyList()
+        if (target.supersetGroup != null) return emptyList()
+        return blocks.mapNotNull { block ->
+            if (block.isSuperset) return@mapNotNull null
+            if (block.indexA == excludingWorkSetIndex) return@mapNotNull null
+            if (block.workSetA.exercise.id == target.exercise.id) return@mapNotNull null
+            PairableExerciseOption(index = block.indexA, exercise = block.workSetA.exercise)
+        }
+    }
+
+    internal fun supersetPartnerIndex(workSetIndex: Int): Int? {
+        val target = workSets.getOrNull(workSetIndex) ?: return null
+        val group = target.supersetGroup ?: return null
+        if (workSets.getOrNull(workSetIndex + 1)?.supersetGroup == group &&
+            workSets.getOrNull(workSetIndex - 1)?.supersetGroup != group
+        ) {
+            return workSetIndex + 1
+        }
+        if (workSets.getOrNull(workSetIndex - 1)?.supersetGroup == group &&
+            workSets.getOrNull(workSetIndex - 2)?.supersetGroup != group
+        ) {
+            return workSetIndex - 1
+        }
+        return null
+    }
+
+    private fun nextSupersetGroupId(): Int =
+        (workSets.mapNotNull { it.supersetGroup }.maxOrNull() ?: 0) + 1
+
+    internal fun addSuperset(
+        idA: Long,
+        idB: Long,
+        exerciseA: Exercise,
+        exerciseB: Exercise,
+        unit: WeightUnit,
+    ): RoutineDetailUiState {
+        if (exerciseA.id == exerciseB.id) return this
+        val groupId = nextSupersetGroupId()
+        val wsA = DraftWorkSet(
+            id = idA,
+            exercise = exerciseA,
+            sets = listOf(DraftSet(recordedUnit = unit)),
+            supersetGroup = groupId,
+        )
+        val wsB = DraftWorkSet(
+            id = idB,
+            exercise = exerciseB,
+            sets = listOf(DraftSet(recordedUnit = unit)),
+            supersetGroup = groupId,
+        )
+        return copy(workSets = workSets + wsA + wsB)
+    }
+
+    internal fun pairWithNewExercise(
+        workSetIndex: Int,
+        idB: Long,
+        exerciseB: Exercise,
+        unit: WeightUnit,
+    ): RoutineDetailUiState {
+        val target = workSets.getOrNull(workSetIndex) ?: return this
+        if (target.supersetGroup != null || target.exercise.id == exerciseB.id) return this
+        val groupId = nextSupersetGroupId()
+        val normalizedSetsA = target.sets.ifEmpty { listOf(DraftSet(recordedUnit = unit)) }
+            .map { if (it.setType == SetType.DROP) it.copy(setType = SetType.NORMAL) else it }
+        val wsA = target.copy(sets = normalizedSetsA, supersetGroup = groupId)
+        val wsB = DraftWorkSet(
+            id = idB,
+            exercise = exerciseB,
+            sets = normalizedSetsA.map { DraftSet(setType = it.setType, recordedUnit = unit) },
+            supersetGroup = groupId,
+        )
+        val nextList = workSets.toMutableList()
+        nextList[workSetIndex] = wsA
+        nextList.add(workSetIndex + 1, wsB)
+        return copy(workSets = nextList)
+    }
+
+    internal fun pairWithExistingExercise(
+        indexA: Int,
+        indexB: Int,
+        unit: WeightUnit,
+    ): RoutineDetailUiState {
+        if (indexA == indexB) return this
+        val targetA = workSets.getOrNull(indexA) ?: return this
+        val targetB = workSets.getOrNull(indexB) ?: return this
+        if (targetA.supersetGroup != null || targetB.supersetGroup != null) return this
+        if (targetA.exercise.id == targetB.exercise.id) return this
+
+        val groupId = nextSupersetGroupId()
+        val baseA = targetA.sets.ifEmpty { listOf(DraftSet(recordedUnit = unit)) }
+            .map { if (it.setType == SetType.DROP) it.copy(setType = SetType.NORMAL) else it }
+        val baseB = targetB.sets.ifEmpty { listOf(DraftSet(recordedUnit = unit)) }
+            .map { if (it.setType == SetType.DROP) it.copy(setType = SetType.NORMAL) else it }
+        val roundCount = maxOf(baseA.size, baseB.size)
+
+        val paddedA = List(roundCount) { idx ->
+            baseA.getOrNull(idx) ?: DraftSet(setType = baseB[idx].setType, recordedUnit = unit)
+        }
+        val paddedB = List(roundCount) { idx ->
+            val setType = paddedA[idx].setType
+            (baseB.getOrNull(idx) ?: DraftSet(recordedUnit = unit)).copy(setType = setType)
+        }
+
+        val wsA = targetA.copy(sets = paddedA, supersetGroup = groupId)
+        val wsB = targetB.copy(sets = paddedB, supersetGroup = groupId)
+
+        val nextList = workSets.toMutableList()
+        nextList[indexA] = wsA
+        nextList.removeAt(indexB)
+        val insertIndex = if (indexB < indexA) indexA else indexA + 1
+        nextList.add(insertIndex, wsB)
+        return copy(workSets = nextList)
+    }
+
+    internal fun swapSuperset(indexA: Int): RoutineDetailUiState {
+        val partner = supersetPartnerIndex(indexA) ?: return this
+        val firstIdx = minOf(indexA, partner)
+        val secondIdx = firstIdx + 1
+        val nextList = workSets.toMutableList()
+        val a = nextList[firstIdx]
+        val b = nextList[secondIdx]
+        nextList[firstIdx] = b
+        nextList[secondIdx] = a
+        return copy(workSets = nextList)
+    }
+
+    internal fun separateSuperset(indexA: Int): RoutineDetailUiState {
+        val partner = supersetPartnerIndex(indexA) ?: return this
+        val firstIdx = minOf(indexA, partner)
+        val secondIdx = firstIdx + 1
+        return copy(
+            workSets = workSets.mapIndexed { i, ws ->
+                if (i == firstIdx || i == secondIdx) ws.copy(supersetGroup = null) else ws
+            },
+        )
+    }
+
+    internal fun removeSupersetAt(indexA: Int): RoutineDetailUiState {
+        val partner = supersetPartnerIndex(indexA) ?: return this
+        val firstIdx = minOf(indexA, partner)
+        val secondIdx = firstIdx + 1
+        return copy(
+            workSets = workSets.filterIndexed { i, _ -> i != firstIdx && i != secondIdx },
+        )
+    }
+
+    internal fun moveBlock(fromBlock: Int, toBlock: Int): RoutineDetailUiState {
+        val currentBlocks = blocks
+        if (fromBlock !in currentBlocks.indices || toBlock !in currentBlocks.indices || fromBlock == toBlock) {
+            return this
+        }
+        val reordered = currentBlocks.toMutableList()
+        val moved = reordered.removeAt(fromBlock)
+        reordered.add(toBlock, moved)
+        return copy(
+            workSets = reordered.flatMap { block ->
+                if (block.isSuperset) listOf(block.workSetA, block.workSetB!!) else listOf(block.workSetA)
+            },
+        )
+    }
+
+    internal fun addSetAt(workSetIndex: Int, unit: WeightUnit): RoutineDetailUiState {
+        val ws = workSets.getOrNull(workSetIndex) ?: return this
+        val partner = supersetPartnerIndex(workSetIndex)
+        return copy(
+            workSets = workSets.mapIndexed { i, item ->
+                if (i == workSetIndex || i == partner) {
+                    item.copy(sets = item.sets + DraftSet(recordedUnit = unit))
+                } else {
+                    item
+                }
+            },
+        )
+    }
+
     internal fun setSetTypeAt(
         workSetIndex: Int,
         setIndex: Int,
@@ -73,6 +310,27 @@ data class RoutineDetailUiState(
     ): RoutineDetailUiState {
         val ws = workSets.getOrNull(workSetIndex) ?: return this
         val set = ws.sets.getOrNull(setIndex) ?: return this
+        val partner = supersetPartnerIndex(workSetIndex)
+        if (partner != null) {
+            if (setType == SetType.DROP) return this
+            val partnerWs = workSets[partner]
+            if (set.setType == setType && partnerWs.sets.getOrNull(setIndex)?.setType == setType) {
+                return this
+            }
+            return copy(
+                workSets = workSets.mapIndexed { i, item ->
+                    if (i == workSetIndex || i == partner) {
+                        item.copy(
+                            sets = item.sets.mapIndexed { sIdx, s ->
+                                if (sIdx == setIndex) s.copy(setType = setType) else s
+                            },
+                        )
+                    } else {
+                        item
+                    }
+                },
+            )
+        }
         if (set.setType == setType) return this
         if (setType == SetType.DROP && !ws.canBeDropSet(setIndex)) return this
 
@@ -115,6 +373,20 @@ data class RoutineDetailUiState(
     internal fun removeSetAt(workSetIndex: Int, setIndex: Int): RoutineDetailUiState {
         val ws = workSets.getOrNull(workSetIndex) ?: return this
         if (setIndex !in ws.sets.indices) return this
+        val partner = supersetPartnerIndex(workSetIndex)
+        if (partner != null) {
+            val minSize = minOf(ws.sets.size, workSets[partner].sets.size)
+            if (minSize <= 1) return this
+            return copy(
+                workSets = workSets.mapIndexed { i, item ->
+                    if (i == workSetIndex || i == partner) {
+                        item.copy(sets = item.sets.filterIndexed { idx, _ -> idx != setIndex })
+                    } else {
+                        item
+                    }
+                },
+            )
+        }
         return copy(
             workSets = workSets.mapIndexed { i, item ->
                 if (i == workSetIndex) {
@@ -183,7 +455,7 @@ class RoutineFormState(private val routineId: Long, initialName: String) {
     private suspend fun loadWorkSets() {
         loadedRevision = ProgramRepository.routineStructureRevision.value
         val workSets = AppDb.db.workSetDao().getForRoutine(routineId)
-        val draftWorkSets = workSets.mapNotNull { ws ->
+        val rawDrafts = workSets.mapNotNull { ws ->
             val exercise = ExerciseRepository.findById(ws.exerciseId) ?: return@mapNotNull null
             val details = AppDb.db.workSetDetailDao().getForWorkSet(ws.id)
             DraftWorkSet(
@@ -203,8 +475,10 @@ class RoutineFormState(private val routineId: Long, initialName: String) {
                         ).formattedFor(currentWeightUnit)
                     }
                 },
+                supersetGroup = ws.supersetGroup,
             )
         }
+        val draftWorkSets = normalizeLoadedDraftWorkSets(rawDrafts, currentWeightUnit)
         // A refresh that lands after the user started editing keeps their edits.
         if (userEdited && !_uiState.value.loading) return
         _uiState.value = _uiState.value.copy(loading = false, workSets = draftWorkSets)
@@ -240,10 +514,42 @@ class RoutineFormState(private val routineId: Long, initialName: String) {
         )
     }
 
+    fun addSuperset(exerciseA: Exercise, exerciseB: Exercise) {
+        userEdited = true
+        val idA = nextId++
+        val idB = nextId++
+        _uiState.value = _uiState.value.addSuperset(idA, idB, exerciseA, exerciseB, currentWeightUnit)
+    }
+
+    fun pairWithNewExercise(workSetIndex: Int, exerciseB: Exercise) {
+        userEdited = true
+        val idB = nextId++
+        _uiState.value = _uiState.value.pairWithNewExercise(workSetIndex, idB, exerciseB, currentWeightUnit)
+    }
+
+    fun pairWithExistingExercise(indexA: Int, indexB: Int) {
+        userEdited = true
+        _uiState.value = _uiState.value.pairWithExistingExercise(indexA, indexB, currentWeightUnit)
+    }
+
+    fun swapSuperset(indexA: Int) {
+        userEdited = true
+        _uiState.value = _uiState.value.swapSuperset(indexA)
+    }
+
+    fun separateSuperset(indexA: Int) {
+        userEdited = true
+        _uiState.value = _uiState.value.separateSuperset(indexA)
+    }
+
+    fun removeSuperset(indexA: Int) {
+        userEdited = true
+        _uiState.value = _uiState.value.removeSupersetAt(indexA)
+    }
+
     fun addSet(workSetIndex: Int) {
-        updateWorkSet(workSetIndex) { ws ->
-            ws.copy(sets = ws.sets + DraftSet(recordedUnit = currentWeightUnit))
-        }
+        userEdited = true
+        _uiState.value = _uiState.value.addSetAt(workSetIndex, currentWeightUnit)
     }
 
     fun updateWeight(workSetIndex: Int, setIndex: Int, value: String) {
@@ -326,6 +632,11 @@ class RoutineFormState(private val routineId: Long, initialName: String) {
         _uiState.value = current.copy(workSets = list)
     }
 
+    fun moveBlock(fromBlock: Int, toBlock: Int) {
+        userEdited = true
+        _uiState.value = _uiState.value.moveBlock(fromBlock, toBlock)
+    }
+
     fun removeExercise(workSetIndex: Int) {
         userEdited = true
         val current = _uiState.value
@@ -349,7 +660,8 @@ class RoutineFormState(private val routineId: Long, initialName: String) {
                 filterProgramName(state.name).trim().ifBlank { "Routine" },
             )
             AppDb.db.workSetDao().deleteForRoutine(routineId)
-            state.workSets.forEachIndexed { wsIdx, draft ->
+            val normalized = normalizeWorkSetsForPersistence(state.workSets)
+            normalized.forEachIndexed { wsIdx, draft ->
                 val wsId = AppDb.db.workSetDao().insert(
                     WorkSetEntity(
                         routineId = routineId,
@@ -357,6 +669,7 @@ class RoutineFormState(private val routineId: Long, initialName: String) {
                         position = wsIdx + 1,
                         createdAt = now,
                         updatedAt = now,
+                        supersetGroup = draft.supersetGroup,
                     ),
                 )
                 draft.sets.forEachIndexed { sIdx, set ->
@@ -388,4 +701,60 @@ class RoutineFormState(private val routineId: Long, initialName: String) {
             workSets = current.workSets.mapIndexed { i, ws -> if (i == index) transform(ws) else ws },
         )
     }
+}
+
+internal fun normalizeLoadedDraftWorkSets(
+    raw: List<DraftWorkSet>,
+    unit: WeightUnit,
+): List<DraftWorkSet> {
+    val result = mutableListOf<DraftWorkSet>()
+    var nextGroup = 1
+    var i = 0
+    while (i < raw.size) {
+        val first = raw[i]
+        val group = first.supersetGroup
+        val second = raw.getOrNull(i + 1)
+        if (group != null && second != null && second.supersetGroup == group) {
+            val gid = nextGroup++
+            val baseA = first.sets.ifEmpty { listOf(DraftSet(recordedUnit = unit)) }
+                .map { if (it.setType == SetType.DROP) it.copy(setType = SetType.NORMAL) else it }
+            val baseB = second.sets.ifEmpty { listOf(DraftSet(recordedUnit = unit)) }
+                .map { if (it.setType == SetType.DROP) it.copy(setType = SetType.NORMAL) else it }
+            val count = maxOf(baseA.size, baseB.size)
+            val paddedA = List(count) { idx ->
+                baseA.getOrNull(idx) ?: DraftSet(setType = baseB[idx].setType, recordedUnit = unit)
+            }
+            val paddedB = List(count) { idx ->
+                (baseB.getOrNull(idx) ?: DraftSet(recordedUnit = unit)).copy(setType = paddedA[idx].setType)
+            }
+            result += first.copy(sets = paddedA, supersetGroup = gid)
+            result += second.copy(sets = paddedB, supersetGroup = gid)
+            i += 2
+        } else {
+            result += first.copy(supersetGroup = null)
+            i += 1
+        }
+    }
+    return result
+}
+
+private fun normalizeWorkSetsForPersistence(workSets: List<DraftWorkSet>): List<DraftWorkSet> {
+    val result = mutableListOf<DraftWorkSet>()
+    var nextGroup = 1
+    var i = 0
+    while (i < workSets.size) {
+        val first = workSets[i]
+        val group = first.supersetGroup
+        val second = workSets.getOrNull(i + 1)
+        if (group != null && second != null && second.supersetGroup == group) {
+            val gid = nextGroup++
+            result += first.copy(supersetGroup = gid)
+            result += second.copy(supersetGroup = gid)
+            i += 2
+        } else {
+            result += first.copy(supersetGroup = null)
+            i += 1
+        }
+    }
+    return result
 }

@@ -1,6 +1,10 @@
 import SwiftUI
 import SharedUI
 
+private struct PairSourceTarget: Identifiable {
+    let id: Int
+}
+
 struct RoutineDetailView: View {
     @Environment(\.dismiss) private var dismiss
     let routineId: Int64
@@ -12,6 +16,8 @@ struct RoutineDetailView: View {
     @State private var formVersion = 0
     @State private var nameBeforeEdit = ""
     @State private var showExercisePicker = false
+    @State private var showSupersetPicker = false
+    @State private var pairTarget: PairSourceTarget?
     @State private var weightUnit: WeightUnit = .metric
     @State private var restTimerDurationSeconds: Int = Int(WorkoutSessionFormStateKt.REST_TIMER_DURATION_SECONDS)
     @State private var pendingWorkoutTarget: WorkoutSessionTarget?
@@ -44,7 +50,15 @@ struct RoutineDetailView: View {
                 routineReadOnly
             }
             if isEditing && reorder.activeIndex != nil {
-                ExerciseReorderOverlay(model: $reorder, names: uiState.workSets.map { $0.exercise.name })
+                ExerciseReorderOverlay(
+                    model: $reorder,
+                    names: uiState.blocks.map { block in
+                        if let workSetB = block.workSetB, block.isSuperset {
+                            return L10n.supersetTitle(block.workSetA.exercise.name, workSetB.exercise.name)
+                        }
+                        return block.workSetA.exercise.name
+                    }
+                )
                     .transition(.opacity)
                     .zIndex(1)
             }
@@ -103,6 +117,26 @@ struct RoutineDetailView: View {
                 }
             }
         }
+        .sheet(isPresented: $showSupersetPicker) {
+            SupersetExercisePickerView { exerciseA, exerciseB in
+                formState.addSuperset(exerciseA: exerciseA, exerciseB: exerciseB)
+            }
+        }
+        .sheet(item: $pairTarget) { target in
+            if let workSet = uiState.workSets[safe: target.id] {
+                PairSupersetPickerView(
+                    exerciseA: workSet.exercise,
+                    pairableOptions: uiState.pairableStandaloneWorkSets(excludingWorkSetIndex: Int32(target.id)),
+                    pairSectionTitle: L10n.supersetPairExistingRoutineSection,
+                    onPairExisting: { indexB in
+                        formState.pairWithExistingExercise(indexA: Int32(target.id), indexB: Int32(indexB))
+                    },
+                    onPairNew: { exerciseB in
+                        formState.pairWithNewExercise(workSetIndex: Int32(target.id), exerciseB: exerciseB)
+                    }
+                )
+            }
+        }
         .task(id: formVersion) {
             formState.setDisplayUnit(unit: weightUnit)
             for await state in formState.uiState {
@@ -136,12 +170,17 @@ struct RoutineDetailView: View {
     private var routineReadOnly: some View {
         ZStack(alignment: .bottom) {
             List {
-                if uiState.workSets.isEmpty {
+                let blocks = uiState.blocks
+                if blocks.isEmpty {
                     Text(L10n.routineNoExercises)
                         .foregroundStyle(.secondary)
                 } else {
-                    ForEach(Array(uiState.workSets.enumerated()), id: \.element.id) { _, workSet in
-                        Text(L10n.setsByExercise(Int(workSet.workingSetCount), workSet.exercise.name))
+                    ForEach(blocks, id: \.key) { block in
+                        if block.isSuperset, let workSetB = block.workSetB {
+                            Text(L10n.setsBySuperset(Int(block.workingRoundCount), block.workSetA.exercise.name, workSetB.exercise.name))
+                        } else {
+                            Text(L10n.setsByExercise(Int(block.workSetA.workingSetCount), block.workSetA.exercise.name))
+                        }
                     }
                 }
             }
@@ -182,27 +221,61 @@ struct RoutineDetailView: View {
                 ))
             }
 
-            ForEach(Array(uiState.workSets.enumerated()), id: \.element.id) { wsIndex, workSet in
-                ExerciseCardView(
-                    wsIndex: wsIndex,
-                    workSet: workSet,
-                    formState: formState,
-                    weightUnit: weightUnit,
-                    restTimerDurationSeconds: restTimerDurationSeconds,
-                    onReorderStart: { startY in
-                        withAnimation(.easeOut(duration: 0.15)) {
-                            reorder.begin(index: wsIndex, fingerY: startY)
+            let blocks = uiState.blocks
+            ForEach(Array(blocks.enumerated()), id: \.element.key) { blockIdx, block in
+                if block.isSuperset {
+                    SupersetCardView(
+                        block: block,
+                        formState: formState,
+                        weightUnit: weightUnit,
+                        restTimerDurationSeconds: restTimerDurationSeconds,
+                        onReorderStart: { startY in
+                            withAnimation(.easeOut(duration: 0.15)) {
+                                reorder.begin(index: blockIdx, fingerY: startY)
+                            }
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        },
+                        onReorderChanged: { y in reorder.update(fingerY: y) },
+                        onReorderEnded: { commitReorder() }
+                    )
+                    .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
+                    .listRowSeparator(.hidden)
+                    .swipeActions(edge: .trailing) {
+                        Button(role: .destructive) {
+                            formState.removeSuperset(indexA: block.indexA)
+                        } label: {
+                            Label(L10n.delete, systemImage: "trash")
                         }
-                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    },
-                    onReorderChanged: { y in reorder.update(fingerY: y) },
-                    onReorderEnded: { commitReorder() }
-                )
-                .swipeActions(edge: .trailing) {
-                    Button(role: .destructive) {
-                        formState.removeExercise(workSetIndex: Int32(wsIndex))
-                    } label: {
-                        Label(L10n.delete, systemImage: "trash")
+                    }
+                } else {
+                    let wsIndex = Int(block.indexA)
+                    ExerciseCardView(
+                        wsIndex: wsIndex,
+                        workSet: block.workSetA,
+                        formState: formState,
+                        weightUnit: weightUnit,
+                        restTimerDurationSeconds: restTimerDurationSeconds,
+                        onCreateSuperset: {
+                            pairTarget = PairSourceTarget(id: wsIndex)
+                        },
+                        onDelete: {
+                            formState.removeExercise(workSetIndex: Int32(wsIndex))
+                        },
+                        onReorderStart: { startY in
+                            withAnimation(.easeOut(duration: 0.15)) {
+                                reorder.begin(index: blockIdx, fingerY: startY)
+                            }
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        },
+                        onReorderChanged: { y in reorder.update(fingerY: y) },
+                        onReorderEnded: { commitReorder() }
+                    )
+                    .swipeActions(edge: .trailing) {
+                        Button(role: .destructive) {
+                            formState.removeExercise(workSetIndex: Int32(wsIndex))
+                        } label: {
+                            Label(L10n.delete, systemImage: "trash")
+                        }
                     }
                 }
             }
@@ -212,15 +285,21 @@ struct RoutineDetailView: View {
             } label: {
                 Label(L10n.addExercise, systemImage: "plus")
             }
+
+            Button {
+                showSupersetPicker = true
+            } label: {
+                Label(L10n.addSuperset, systemImage: "plus.square.on.square")
+            }
         }
         .scrollDisabled(reorder.activeIndex != nil)
     }
 
     private func commitReorder() {
         if let from = reorder.activeIndex,
-           let to = reorder.targetIndex(count: uiState.workSets.count),
+           let to = reorder.targetIndex(count: uiState.blocks.count),
            from != to {
-            formState.moveExercise(from: Int32(from), to: Int32(to))
+            formState.moveBlock(fromBlock: Int32(from), toBlock: Int32(to))
         }
         withAnimation(.easeIn(duration: 0.2)) {
             reorder.activeIndex = nil
@@ -236,6 +315,8 @@ private struct ExerciseCardView: View {
     let formState: RoutineFormState
     let weightUnit: WeightUnit
     let restTimerDurationSeconds: Int
+    let onCreateSuperset: () -> Void
+    let onDelete: () -> Void
     var onReorderStart: (CGFloat) -> Void
     var onReorderChanged: (CGFloat) -> Void
     var onReorderEnded: () -> Void
@@ -249,15 +330,31 @@ private struct ExerciseCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(workSet.exercise.name)
-                .font(.headline)
-                .foregroundStyle(Color.accentColor)
-                .padding(.vertical, 6)
-                .reorderHandle(
-                    onStart: onReorderStart,
-                    onChanged: onReorderChanged,
-                    onEnded: onReorderEnded
-                )
+            HStack {
+                Text(workSet.exercise.name)
+                    .font(.headline)
+                    .foregroundStyle(Color.accentColor)
+                    .padding(.vertical, 6)
+                    .reorderHandle(
+                        onStart: onReorderStart,
+                        onChanged: onReorderChanged,
+                        onEnded: onReorderEnded
+                    )
+                Spacer()
+                Menu {
+                    Button(action: onCreateSuperset) {
+                        Label(L10n.createSuperset, systemImage: "plus.square.on.square")
+                    }
+                    Button(role: .destructive, action: onDelete) {
+                        Label(L10n.deleteExercise, systemImage: "trash")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .foregroundStyle(.secondary)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+            }
 
             HStack {
                 Text(L10n.columnSet)
@@ -420,4 +517,302 @@ private struct ExerciseCardView: View {
         }
     }
 
+}
+
+private struct SupersetCardView: View {
+    let block: RoutineBlock
+    let formState: RoutineFormState
+    let weightUnit: WeightUnit
+    let restTimerDurationSeconds: Int
+    var onReorderStart: (CGFloat) -> Void
+    var onReorderChanged: (CGFloat) -> Void
+    var onReorderEnded: () -> Void
+
+    var body: some View {
+        if let workSetB = block.workSetB {
+            let workSetA = block.workSetA
+            let sameType = workSetA.type == workSetB.type
+            let roundCount = Int(block.roundCount)
+            HStack(spacing: 0) {
+                Rectangle()
+                    .fill(Color.accentColor)
+                    .frame(width: 4)
+                VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            SupersetPillBadge()
+                            Spacer()
+                            Menu {
+                                Button {
+                                    formState.swapSuperset(indexA: block.indexA)
+                                } label: {
+                                    Label(L10n.swapSuperset, systemImage: "arrow.up.arrow.down")
+                                }
+                                Button {
+                                    formState.separateSuperset(indexA: block.indexA)
+                                } label: {
+                                    Label(L10n.separateSuperset, systemImage: "rectangle.split.2x1")
+                                }
+                                Button(role: .destructive) {
+                                    formState.removeSuperset(indexA: block.indexA)
+                                } label: {
+                                    Label(L10n.deleteSuperset, systemImage: "trash")
+                                }
+                            } label: {
+                                Image(systemName: "ellipsis.circle")
+                                    .foregroundStyle(.secondary)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.borderless)
+                        }
+
+                        HStack(spacing: 8) {
+                            SupersetLetterBadge(letter: "A", color: SupersetStyle.tagAColor)
+                            Text(workSetA.exercise.name)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color.accentColor)
+                                .lineLimit(1)
+                        }
+                        HStack(spacing: 8) {
+                            SupersetLetterBadge(letter: "B", color: SupersetStyle.tagBColor)
+                            Text(workSetB.exercise.name)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color.accentColor)
+                                .lineLimit(1)
+                        }
+                    }
+                    .padding(.vertical, 6)
+                    .reorderHandle(
+                        onStart: onReorderStart,
+                        onChanged: onReorderChanged,
+                        onEnded: onReorderEnded
+                    )
+
+                    HStack {
+                        Text(L10n.columnSet)
+                            .frame(width: 32)
+                        Text(weightUnit == .imperial ? L10n.columnLb : L10n.columnKg)
+                            .frame(maxWidth: .infinity)
+                        if sameType {
+                            ForEach(SetFieldColumns.fields(for: workSetA.type), id: \.self) { field in
+                                Text(SetFieldColumns.label(for: field, weightUnit: weightUnit))
+                                    .frame(maxWidth: .infinity)
+                            }
+                        } else {
+                            Spacer().frame(maxWidth: .infinity)
+                        }
+                        Spacer().frame(width: 32)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.bottom, 4)
+
+                    ForEach(0..<roundCount, id: \.self) { roundIdx in
+                        let setA = workSetA.sets[roundIdx]
+                        let setB = workSetB.sets[roundIdx]
+                        let roundNum = Int(block.workingRoundNumber(roundIndex: Int32(roundIdx)))
+                        let canDelete = roundCount > 1
+
+                        HStack(alignment: .center, spacing: 8) {
+                            VStack(spacing: 0) {
+                                supersetSetRow(
+                                    wsIndex: Int(block.indexA),
+                                    roundIdx: roundIdx,
+                                    set: setA,
+                                    fields: SetFieldColumns.fields(for: workSetA.type),
+                                    label: SetFieldColumns.supersetRoundLabel(setType: setA.setType, workingRoundNumber: roundNum, tag: "A"),
+                                    tint: SupersetStyle.tagAColor,
+                                    showFieldHints: !sameType
+                                )
+
+                                if let indexB = block.indexB {
+                                    supersetSetRow(
+                                        wsIndex: Int(indexB),
+                                        roundIdx: roundIdx,
+                                        set: setB,
+                                        fields: SetFieldColumns.fields(for: workSetB.type),
+                                        label: SetFieldColumns.supersetRoundLabel(setType: setB.setType, workingRoundNumber: roundNum, tag: "B"),
+                                        tint: SupersetStyle.tagBColor,
+                                        showFieldHints: !sameType
+                                    )
+                                }
+                            }
+
+                            Button {
+                                formState.removeSet(
+                                    workSetIndex: block.indexA,
+                                    setIndex: Int32(roundIdx)
+                                )
+                            } label: {
+                                Image(systemName: "minus.circle")
+                                    .foregroundStyle(
+                                        canDelete ? Color.secondary : Color.secondary.opacity(0.3)
+                                    )
+                            }
+                            .buttonStyle(.borderless)
+                            .disabled(!canDelete)
+                            .frame(width: 32)
+                        }
+
+                        RestTimerIndicatorRow(
+                            durationSeconds: restTimerDurationSeconds,
+                            showLabel: true
+                        )
+                    }
+
+                    Button {
+                        formState.addSet(workSetIndex: block.indexA)
+                    } label: {
+                        Label(L10n.addSet, systemImage: "plus")
+                            .font(.subheadline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                    }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(Color.accentColor)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+            }
+            .background(Color.accentColor.opacity(0.06))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(Color.secondary.opacity(0.25), lineWidth: 1)
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func supersetSetRow(
+        wsIndex: Int,
+        roundIdx: Int,
+        set: DraftSet,
+        fields: [SetField],
+        label: String,
+        tint: Color,
+        showFieldHints: Bool
+    ) -> some View {
+        HStack(spacing: 8) {
+            SetTypeCell(
+                setType: set.setType,
+                workingSetNumber: 1,
+                width: 32,
+                allowDropSet: false,
+                labelOverride: label,
+                normalTintOverride: tint,
+                onSetTypeChange: { setType in
+                    formState.setSetType(
+                        workSetIndex: block.indexA,
+                        setIndex: Int32(roundIdx),
+                        setType: setType
+                    )
+                }
+            )
+
+            TextField(
+                "0",
+                text: Binding(
+                    get: { set.weight },
+                    set: {
+                        formState.updateWeight(
+                            workSetIndex: Int32(wsIndex),
+                            setIndex: Int32(roundIdx),
+                            value: $0
+                        )
+                    }
+                )
+            )
+            .keyboardType(.decimalPad)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .background(Color(.secondarySystemBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+
+            ForEach(fields, id: \.self) { field in
+                supersetFieldInput(field, wsIndex: wsIndex, roundIdx: roundIdx, set: set, showFieldHints: showFieldHints)
+            }
+        }
+        .padding(.vertical, 3)
+    }
+
+    @ViewBuilder
+    private func supersetFieldInput(
+        _ field: SetField,
+        wsIndex: Int,
+        roundIdx: Int,
+        set: DraftSet,
+        showFieldHints: Bool
+    ) -> some View {
+        let hint = showFieldHints ? SetFieldColumns.hintPlaceholder(for: field, weightUnit: weightUnit) : nil
+        switch field {
+        case .duration:
+            TextField(
+                hint ?? L10n.durationPlaceholder,
+                text: Binding(
+                    get: { set.duration },
+                    set: {
+                        formState.updateDuration(
+                            workSetIndex: Int32(wsIndex),
+                            setIndex: Int32(roundIdx),
+                            value: $0
+                        )
+                    }
+                )
+            )
+            .keyboardType(.numberPad)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .background(Color(.secondarySystemBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+        case .distance:
+            TextField(
+                hint ?? "0",
+                text: Binding(
+                    get: { set.distance },
+                    set: {
+                        formState.updateDistance(
+                            workSetIndex: Int32(wsIndex),
+                            setIndex: Int32(roundIdx),
+                            value: $0
+                        )
+                    }
+                )
+            )
+            .keyboardType(.decimalPad)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .background(Color(.secondarySystemBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+        default:
+            TextField(
+                hint ?? "0",
+                text: Binding(
+                    get: { set.reps },
+                    set: {
+                        formState.updateReps(
+                            workSetIndex: Int32(wsIndex),
+                            setIndex: Int32(roundIdx),
+                            value: $0
+                        )
+                    }
+                )
+            )
+            .keyboardType(.numberPad)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .background(Color(.secondarySystemBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+        }
+    }
+}
+
+private extension Array {
+    subscript(safe index: Int) -> Element? {
+        indices.contains(index) ? self[index] : nil
+    }
 }

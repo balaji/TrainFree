@@ -299,6 +299,7 @@ object WorkoutSessionRepository {
                         completed = false,
                         createdAt = now,
                         updatedAt = now,
+                        supersetGroup = ws.supersetGroup,
                     ),
                 )
             } else {
@@ -322,6 +323,7 @@ object WorkoutSessionRepository {
                             completed = false,
                             createdAt = now,
                             updatedAt = now,
+                            supersetGroup = ws.supersetGroup,
                         ),
                     )
                 }

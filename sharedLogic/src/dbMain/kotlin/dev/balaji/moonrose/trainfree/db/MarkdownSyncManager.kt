@@ -71,12 +71,19 @@ internal class RoomMarkdownSyncStore : MarkdownSyncStore {
         val exerciseIds = completedDetails.map { it.exerciseId }.distinct()
         val exercisesById = exerciseIds.associateWith { id -> db.exerciseDao().findById(id) }
 
-        val grouped = LinkedHashMap<Long, MutableList<WorkoutSessionDetailEntity>>()
+        val runs = mutableListOf<Pair<Pair<Long, Int?>, MutableList<WorkoutSessionDetailEntity>>>()
         for (detail in completedDetails) {
-            grouped.getOrPut(detail.exerciseId) { mutableListOf() }.add(detail)
+            val key = detail.exerciseId to detail.supersetGroup
+            val last = runs.lastOrNull()
+            if (last != null && last.first == key) {
+                last.second.add(detail)
+            } else {
+                runs += key to mutableListOf(detail)
+            }
         }
 
-        val exercises = grouped.map { (exerciseId, rows) ->
+        val exercises = runs.map { (key, rows) ->
+            val (exerciseId, supersetGroup) = key
             val entity = exercisesById[exerciseId]
             val exerciseType = ExerciseType.fromValue(entity?.exerciseType) ?: ExerciseType.STRENGTH
             MarkdownExerciseEntry(
@@ -93,6 +100,7 @@ internal class RoomMarkdownSyncStore : MarkdownSyncStore {
                         distance = row.actualDistance,
                     )
                 },
+                supersetGroup = supersetGroup,
             )
         }
 

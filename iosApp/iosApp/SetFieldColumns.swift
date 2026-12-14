@@ -1,3 +1,4 @@
+import SwiftUI
 import SharedUI
 
 /// Column helpers for the per-exercise-type set rows, mirroring
@@ -25,5 +26,50 @@ enum SetFieldColumns {
         case .distance: return weightUnit == .imperial ? L10n.columnMi : L10n.columnKm
         default: return L10n.columnReps
         }
+    }
+
+    static func hintPlaceholder(for field: SetField, weightUnit: WeightUnit) -> String {
+        switch field {
+        case .duration: return L10n.durationPlaceholder
+        case .distance: return (weightUnit == .imperial ? L10n.columnMi : L10n.columnKm).lowercased()
+        default: return L10n.placeholderReps
+        }
+    }
+
+    static func supersetRoundLabel(setType: SetType, workingRoundNumber: Int, tag: String) -> String {
+        let prefix = setType == .warmup ? L10n.warmupMarker : "\(workingRoundNumber)"
+        return "\(prefix)\(tag)"
+    }
+}
+
+enum SupersetStyle {
+    static let tagAColor = Color.blue
+    static let tagBColor = Color.orange
+}
+
+struct SupersetLetterBadge: View {
+    let letter: String
+    let color: Color
+
+    var body: some View {
+        Text(letter)
+            .font(.caption2.bold())
+            .foregroundStyle(color)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(color.opacity(0.16))
+            .clipShape(RoundedRectangle(cornerRadius: 4))
+    }
+}
+
+struct SupersetPillBadge: View {
+    var body: some View {
+        Text(L10n.supersetBadge)
+            .font(.caption2.bold())
+            .foregroundStyle(Color.accentColor)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Color.accentColor.opacity(0.14))
+            .clipShape(RoundedRectangle(cornerRadius: 4))
     }
 }

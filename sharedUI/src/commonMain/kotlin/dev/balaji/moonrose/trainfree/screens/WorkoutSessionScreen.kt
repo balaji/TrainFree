@@ -21,6 +21,7 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -54,6 +55,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -70,6 +72,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -91,6 +94,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -105,6 +110,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -121,6 +127,7 @@ import dev.balaji.moonrose.trainfree.db.DraftSessionExercise
 import dev.balaji.moonrose.trainfree.db.DraftSessionSet
 import dev.balaji.moonrose.trainfree.db.ProgramRepository
 import dev.balaji.moonrose.trainfree.db.REST_TIMER_DURATION_SECONDS
+import dev.balaji.moonrose.trainfree.db.SessionBlock
 import dev.balaji.moonrose.trainfree.db.UserSettingsRepository
 import dev.balaji.moonrose.trainfree.db.WorkoutSessionFormState
 import dev.balaji.moonrose.trainfree.db.WorkoutSessionRepository
@@ -461,9 +468,13 @@ private fun WorkoutSessionBody(
 ) {
     val scope = rememberCoroutineScope()
     var showPicker by remember { mutableStateOf(false) }
+    var showSupersetPicker by remember { mutableStateOf(false) }
+    var pairSourceIndex by remember { mutableStateOf<Int?>(null) }
     var showRoutinePicker by remember { mutableStateOf(false) }
     var selectedExerciseRoute by remember { mutableStateOf<ExerciseDetailRoute?>(null) }
     val pickerSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val supersetSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val pairSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val routineSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val reorder = remember { SessionReorderState() }
     val rowHeight = 56.dp
@@ -475,6 +486,7 @@ private fun WorkoutSessionBody(
     val plateState by plateKeyboard.uiState.collectAsState()
     val settings by UserSettingsRepository.settings.collectAsState(initial = UserSettings())
     var listHeightPx by remember { mutableIntStateOf(0) }
+    val blocks = uiState.blocks
     val restTimer = uiState.restTimer.takeIf { uiState.isLiveSession }
     var restRemainingSeconds by remember(restTimer) {
         mutableLongStateOf(restTimer?.let { remainingSecondsUntil(it.endsAtMillis) } ?: 0L)
@@ -522,81 +534,194 @@ private fun WorkoutSessionBody(
                                 .onFocusChanged { if (it.isFocused) plateKeyboard.close() },
                         )
                     }
-                    itemsIndexed(uiState.exercises, key = { _, ex -> ex.id }) { exIndex, exercise ->
-                        SessionExerciseCard(
-                            exercise = exercise,
-                            exIndex = exIndex,
-                            weightUnit = settings.weightUnit,
-                            isLiveSession = uiState.isLiveSession,
-                            listHeightPx = listHeightPx,
-                            // Which of this card's sets the plate keypad is
-                            // editing, or null when it targets another card.
-                            plateKeypadSetIndex = plateState.setIndex.takeIf {
-                                plateState.visible && plateState.exerciseIndex == exIndex
-                            },
-                            restTimerSetIndex = restTimer?.setIndex?.takeIf {
-                                restTimer.exerciseId == exercise.id && restRemainingSeconds > 0L
-                            },
-                            restRemainingSeconds = restRemainingSeconds,
-                            restTotalSeconds = restTimer?.durationSeconds ?: REST_TIMER_DURATION_SECONDS,
-                            restTimerDurationSeconds = settings.restTimerDurationSeconds,
-                            onOpenPlateKeypad = { setIdx, currentValue ->
-                                // Dismiss the system IME and drop text-field focus
-                                // so the two keyboards never overlap and refocusing
-                                // the same text field later still fires onFocusChanged.
-                                focusManager.clearFocus()
-                                keyboardController?.hide()
-                                plateKeyboard.open(exIndex, setIdx, exercise.exercise.id, currentValue)
-                            },
-                            // A focused text field brings up the system IME;
-                            // never stack it under the plate panel.
-                            onFieldFocused = { plateKeyboard.close() },
-                            onOpenExercise = {
-                                focusManager.clearFocus()
-                                keyboardController?.hide()
-                                plateKeyboard.close()
-                                selectedExerciseRoute = ExerciseDetailRoute(
-                                    exerciseId = exercise.exercise.id,
-                                    title = exercise.exercise.name,
-                                )
-                            },
-                            onAddSet = { formState.addSet(exIndex) },
-                            onRemoveSet = { setIdx -> formState.removeSet(exIndex, setIdx) },
-                            onUpdateWeight = { setIdx, v -> formState.updateActualWeight(exIndex, setIdx, v) },
-                            onUpdateReps = { setIdx, v -> formState.updateActualReps(exIndex, setIdx, v) },
-                            onUpdateDuration = { setIdx, v ->
-                                formState.updateActualDuration(exIndex, setIdx, v)
-                            },
-                            onUpdateDistance = { setIdx, v -> formState.updateActualDistance(exIndex, setIdx, v) },
-                            onSetTypeChange = { setIdx, setType -> formState.setSetType(exIndex, setIdx, setType) },
-                            onToggleCompleted = { setIdx ->
-                                focusManager.clearFocus()
-                                keyboardController?.hide()
-                                plateKeyboard.close()
-                                formState.toggleCompleted(exIndex, setIdx)
-                            },
-                            onDelete = { formState.removeExercise(exIndex) },
-                            onReorderStart = { startRootY ->
-                                focusManager.clearFocus()
-                                keyboardController?.hide()
-                                plateKeyboard.close()
-                                reorder.activeIndex = exIndex
-                                reorder.lastActiveIndex = exIndex
-                                reorder.fingerRootY = startRootY
-                                reorder.startFingerY = startRootY
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            },
-                            onReorderDrag = { dy -> reorder.fingerRootY += dy },
-                            onReorderEnd = {
-                                val from = reorder.activeIndex
-                                val to = reorder.targetIndex(rowHeightPx, uiState.exercises.size)
-                                reorder.activeIndex = null
-                                if (from != null && to != null && from != to) {
-                                    formState.moveExercise(from, to)
-                                }
-                            },
-                            onReorderCancel = { reorder.activeIndex = null },
-                        )
+                    itemsIndexed(blocks, key = { _, block -> block.key }) { blockIdx, block ->
+                        if (block.isSuperset) {
+                            val exIndexA = block.indexA
+                            val exIndexB = block.indexB!!
+                            val exerciseB = block.exerciseB!!
+                            SessionSupersetCard(
+                                block = block,
+                                blockIdx = blockIdx,
+                                weightUnit = settings.weightUnit,
+                                isLiveSession = uiState.isLiveSession,
+                                listHeightPx = listHeightPx,
+                                plateKeypadExerciseIndex = plateState.exerciseIndex.takeIf { plateState.visible },
+                                plateKeypadSetIndex = plateState.setIndex.takeIf { plateState.visible },
+                                restTimerRoundIndex = restTimer?.setIndex?.takeIf {
+                                    restTimer.exerciseId == exerciseB.id && restRemainingSeconds > 0L
+                                },
+                                restRemainingSeconds = restRemainingSeconds,
+                                restTotalSeconds = restTimer?.durationSeconds ?: REST_TIMER_DURATION_SECONDS,
+                                restTimerDurationSeconds = settings.restTimerDurationSeconds,
+                                onOpenPlateKeypad = { isA, roundIdx, currentValue ->
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    val targetIdx = if (isA) exIndexA else exIndexB
+                                    val targetExId = if (isA) block.exerciseA.exercise.id else exerciseB.exercise.id
+                                    plateKeyboard.open(targetIdx, roundIdx, targetExId, currentValue)
+                                },
+                                onFieldFocused = { plateKeyboard.close() },
+                                onOpenExercise = { ex ->
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    plateKeyboard.close()
+                                    selectedExerciseRoute = ExerciseDetailRoute(
+                                        exerciseId = ex.id,
+                                        title = ex.name,
+                                    )
+                                },
+                                onAddSet = { formState.addSet(exIndexA) },
+                                onRemoveRound = { roundIdx ->
+                                    plateKeyboard.close()
+                                    formState.removeSet(exIndexA, roundIdx)
+                                },
+                                onUpdateWeight = { isA, roundIdx, v ->
+                                    formState.updateActualWeight(if (isA) exIndexA else exIndexB, roundIdx, v)
+                                },
+                                onUpdateReps = { isA, roundIdx, v ->
+                                    formState.updateActualReps(if (isA) exIndexA else exIndexB, roundIdx, v)
+                                },
+                                onUpdateDuration = { isA, roundIdx, v ->
+                                    formState.updateActualDuration(if (isA) exIndexA else exIndexB, roundIdx, v)
+                                },
+                                onUpdateDistance = { isA, roundIdx, v ->
+                                    formState.updateActualDistance(if (isA) exIndexA else exIndexB, roundIdx, v)
+                                },
+                                onSetTypeChange = { roundIdx, setType ->
+                                    formState.setSetType(exIndexA, roundIdx, setType)
+                                },
+                                onToggleCompleted = { isA, roundIdx ->
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    plateKeyboard.close()
+                                    formState.toggleCompleted(if (isA) exIndexA else exIndexB, roundIdx)
+                                },
+                                onSwap = {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    plateKeyboard.close()
+                                    formState.swapSuperset(exIndexA)
+                                },
+                                onSeparate = {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    plateKeyboard.close()
+                                    formState.separateSuperset(exIndexA)
+                                },
+                                onDelete = {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    plateKeyboard.close()
+                                    formState.removeSuperset(exIndexA)
+                                },
+                                onReorderStart = { startRootY ->
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    plateKeyboard.close()
+                                    reorder.activeIndex = blockIdx
+                                    reorder.lastActiveIndex = blockIdx
+                                    reorder.fingerRootY = startRootY
+                                    reorder.startFingerY = startRootY
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                },
+                                onReorderDrag = { dy -> reorder.fingerRootY += dy },
+                                onReorderEnd = {
+                                    val from = reorder.activeIndex
+                                    val to = reorder.targetIndex(rowHeightPx, blocks.size)
+                                    reorder.activeIndex = null
+                                    if (from != null && to != null && from != to) {
+                                        formState.moveBlock(from, to)
+                                    }
+                                },
+                                onReorderCancel = { reorder.activeIndex = null },
+                            )
+                        } else {
+                            val exIndex = block.indexA
+                            val exercise = block.exerciseA
+                            SessionExerciseCard(
+                                exercise = exercise,
+                                exIndex = exIndex,
+                                weightUnit = settings.weightUnit,
+                                isLiveSession = uiState.isLiveSession,
+                                listHeightPx = listHeightPx,
+                                // Which of this card's sets the plate keypad is
+                                // editing, or null when it targets another card.
+                                plateKeypadSetIndex = plateState.setIndex.takeIf {
+                                    plateState.visible && plateState.exerciseIndex == exIndex
+                                },
+                                restTimerSetIndex = restTimer?.setIndex?.takeIf {
+                                    restTimer.exerciseId == exercise.id && restRemainingSeconds > 0L
+                                },
+                                restRemainingSeconds = restRemainingSeconds,
+                                restTotalSeconds = restTimer?.durationSeconds ?: REST_TIMER_DURATION_SECONDS,
+                                restTimerDurationSeconds = settings.restTimerDurationSeconds,
+                                onOpenPlateKeypad = { setIdx, currentValue ->
+                                    // Dismiss the system IME and drop text-field focus
+                                    // so the two keyboards never overlap and refocusing
+                                    // the same text field later still fires onFocusChanged.
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    plateKeyboard.open(exIndex, setIdx, exercise.exercise.id, currentValue)
+                                },
+                                // A focused text field brings up the system IME;
+                                // never stack it under the plate panel.
+                                onFieldFocused = { plateKeyboard.close() },
+                                onOpenExercise = {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    plateKeyboard.close()
+                                    selectedExerciseRoute = ExerciseDetailRoute(
+                                        exerciseId = exercise.exercise.id,
+                                        title = exercise.exercise.name,
+                                    )
+                                },
+                                onAddSet = { formState.addSet(exIndex) },
+                                onRemoveSet = { setIdx -> formState.removeSet(exIndex, setIdx) },
+                                onUpdateWeight = { setIdx, v -> formState.updateActualWeight(exIndex, setIdx, v) },
+                                onUpdateReps = { setIdx, v -> formState.updateActualReps(exIndex, setIdx, v) },
+                                onUpdateDuration = { setIdx, v ->
+                                    formState.updateActualDuration(exIndex, setIdx, v)
+                                },
+                                onUpdateDistance = { setIdx, v -> formState.updateActualDistance(exIndex, setIdx, v) },
+                                onSetTypeChange = { setIdx, setType -> formState.setSetType(exIndex, setIdx, setType) },
+                                onToggleCompleted = { setIdx ->
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    plateKeyboard.close()
+                                    formState.toggleCompleted(exIndex, setIdx)
+                                },
+                                onCreateSuperset = {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    plateKeyboard.close()
+                                    pairSourceIndex = exIndex
+                                },
+                                onDelete = {
+                                    plateKeyboard.close()
+                                    formState.removeExercise(exIndex)
+                                },
+                                onReorderStart = { startRootY ->
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    plateKeyboard.close()
+                                    reorder.activeIndex = blockIdx
+                                    reorder.lastActiveIndex = blockIdx
+                                    reorder.fingerRootY = startRootY
+                                    reorder.startFingerY = startRootY
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                },
+                                onReorderDrag = { dy -> reorder.fingerRootY += dy },
+                                onReorderEnd = {
+                                    val from = reorder.activeIndex
+                                    val to = reorder.targetIndex(rowHeightPx, blocks.size)
+                                    reorder.activeIndex = null
+                                    if (from != null && to != null && from != to) {
+                                        formState.moveBlock(from, to)
+                                    }
+                                },
+                                onReorderCancel = { reorder.activeIndex = null },
+                            )
+                        }
                     }
 
                     item {
@@ -606,18 +731,44 @@ private fun WorkoutSessionBody(
                                 .padding(horizontal = 16.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            TextButton(
-                                onClick = {
-                                    focusManager.clearFocus()
-                                    keyboardController?.hide()
-                                    plateKeyboard.close()
-                                    showPicker = true
-                                },
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = null)
-                                Spacer(Modifier.width(4.dp))
-                                Text(stringResource(Res.string.add_exercise_caps))
+                                TextButton(
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        keyboardController?.hide()
+                                        plateKeyboard.close()
+                                        showPicker = true
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Icon(Icons.Default.Add, contentDescription = null)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        stringResource(Res.string.add_exercise_caps),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                TextButton(
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        keyboardController?.hide()
+                                        plateKeyboard.close()
+                                        showSupersetPicker = true
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Icon(Icons.Default.Add, contentDescription = null)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        stringResource(Res.string.add_superset_caps),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                             if (allowRoutineTemplate) {
                                 OutlinedButton(
@@ -650,7 +801,7 @@ private fun WorkoutSessionBody(
             exit = fadeOut(),
         ) {
             SessionReorderOverlay(
-                exercises = uiState.exercises,
+                blocks = blocks,
                 reorder = reorder,
                 rowHeight = rowHeight,
             )
@@ -667,6 +818,43 @@ private fun WorkoutSessionBody(
                 onExerciseSelected = { exercise ->
                     formState.addExercise(exercise)
                     scope.launch { pickerSheetState.hide() }.invokeOnCompletion { showPicker = false }
+                },
+            )
+        }
+    }
+
+    if (showSupersetPicker) {
+        ModalBottomSheet(
+            onDismissRequest = { showSupersetPicker = false },
+            sheetState = supersetSheetState,
+        ) {
+            SupersetPickerSheetContent(
+                onSupersetSelected = { exerciseA, exerciseB ->
+                    formState.addSuperset(exerciseA, exerciseB)
+                    scope.launch { supersetSheetState.hide() }.invokeOnCompletion { showSupersetPicker = false }
+                },
+            )
+        }
+    }
+
+    val pairIdx = pairSourceIndex
+    val pairSourceExercise = pairIdx?.let { uiState.exercises.getOrNull(it) }
+    if (pairIdx != null && pairSourceExercise != null) {
+        ModalBottomSheet(
+            onDismissRequest = { pairSourceIndex = null },
+            sheetState = pairSheetState,
+        ) {
+            PairSupersetSheetContent(
+                exerciseA = pairSourceExercise.exercise,
+                pairableOptions = uiState.pairableStandaloneExercises(pairIdx),
+                pairSectionTitle = stringResource(Res.string.superset_pair_existing_workout_section),
+                onPairExisting = { targetIndex ->
+                    formState.pairWithExistingExercise(pairIdx, targetIndex)
+                    scope.launch { pairSheetState.hide() }.invokeOnCompletion { pairSourceIndex = null }
+                },
+                onPairNew = { exerciseB ->
+                    formState.pairWithNewExercise(pairIdx, exerciseB)
+                    scope.launch { pairSheetState.hide() }.invokeOnCompletion { pairSourceIndex = null }
                 },
             )
         }
@@ -775,15 +963,23 @@ private class SessionReorderState {
 }
 
 @Composable
+private fun sessionBlockTitle(block: SessionBlock): String =
+    if (block.isSuperset) {
+        stringResource(Res.string.superset_title, block.exerciseA.exercise.name, block.exerciseB!!.exercise.name)
+    } else {
+        block.exerciseA.exercise.name
+    }
+
+@Composable
 private fun SessionReorderOverlay(
-    exercises: List<DraftSessionExercise>,
+    blocks: List<SessionBlock>,
     reorder: SessionReorderState,
     rowHeight: Dp,
 ) {
     val rowHeightPx = with(LocalDensity.current) { rowHeight.toPx() }
     val activeIndex = reorder.activeIndex
-    val targetIndex = activeIndex?.let { reorder.targetIndex(rowHeightPx, exercises.size) ?: it }
-    val anchoredTop = reorder.anchoredListTop(rowHeightPx, exercises.size)
+    val targetIndex = activeIndex?.let { reorder.targetIndex(rowHeightPx, blocks.size) ?: it }
+    val anchoredTop = reorder.anchoredListTop(rowHeightPx, blocks.size)
     val columnShift = anchoredTop - reorder.naturalListTop
 
     Surface(
@@ -805,7 +1001,7 @@ private fun SessionReorderOverlay(
                 Column(
                     modifier = Modifier.offset { IntOffset(0, columnShift.roundToInt()) },
                 ) {
-                    exercises.forEachIndexed { index, exercise ->
+                    blocks.forEachIndexed { index, block ->
                         val shift by animateFloatAsState(
                             when {
                                 activeIndex == null || targetIndex == null || index == activeIndex -> 0f
@@ -815,7 +1011,7 @@ private fun SessionReorderOverlay(
                             },
                         )
                         SessionReorderRow(
-                            name = exercise.exercise.name,
+                            name = sessionBlockTitle(block),
                             rowHeight = rowHeight,
                             modifier = Modifier.graphicsLayer {
                                 translationY = shift
@@ -827,11 +1023,11 @@ private fun SessionReorderOverlay(
 
                 if (activeIndex != null) {
                     SessionReorderRow(
-                        name = exercises[activeIndex].exercise.name,
+                        name = sessionBlockTitle(blocks[activeIndex]),
                         rowHeight = rowHeight,
                         modifier = Modifier
                             .offset {
-                                val maxY = (exercises.size - 1) * rowHeightPx
+                                val maxY = (blocks.size - 1) * rowHeightPx
                                 val yInList = (reorder.fingerRootY - anchoredTop - rowHeightPx / 2)
                                     .coerceIn(0f, maxY)
                                 IntOffset(0, (yInList + columnShift).roundToInt())
@@ -891,6 +1087,7 @@ private fun SessionExerciseCard(
     onUpdateDistance: (Int, String) -> Unit,
     onSetTypeChange: (Int, SetType) -> Unit,
     onToggleCompleted: (Int) -> Unit,
+    onCreateSuperset: () -> Unit,
     onDelete: () -> Unit,
     onReorderStart: (Float) -> Unit,
     onReorderDrag: (Float) -> Unit,
@@ -899,8 +1096,18 @@ private fun SessionExerciseCard(
 ) {
     var headerRootY by remember { mutableFloatStateOf(0f) }
     var showMenu by remember { mutableStateOf(false) }
+    val shape = OutlinedTextFieldDefaults.shape
+    val cardBg = MaterialTheme.colorScheme.surfaceContainerLow
 
-    Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .clip(shape)
+            .background(cardBg)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .padding(bottom = 4.dp),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -916,7 +1123,7 @@ private fun SessionExerciseCard(
                         onDragCancel = { onReorderCancel() },
                     )
                 }
-                .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -937,6 +1144,14 @@ private fun SessionExerciseCard(
                     )
                 }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.create_superset)) },
+                        leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
+                        onClick = {
+                            showMenu = false
+                            onCreateSuperset()
+                        },
+                    )
                     DropdownMenuItem(
                         text = {
                             Text(
@@ -963,7 +1178,7 @@ private fun SessionExerciseCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(horizontal = 12.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -1023,6 +1238,8 @@ private fun SessionExerciseCard(
                 onUpdateDuration = { onUpdateDuration(setIdx, it) },
                 onUpdateDistance = { onUpdateDistance(setIdx, it) },
                 onToggleCompleted = { onToggleCompleted(setIdx) },
+                rowBaseBackground = cardBg,
+                horizontalPadding = 12.dp,
             )
             if (isLiveSession) {
                 if (restTimerSetIndex == setIdx) {
@@ -1051,8 +1268,375 @@ private fun SessionExerciseCard(
                 color = MaterialTheme.colorScheme.primary,
             )
         }
+    }
+}
 
-        HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
+@Composable
+private fun SessionSupersetCard(
+    block: SessionBlock,
+    blockIdx: Int,
+    weightUnit: WeightUnit,
+    isLiveSession: Boolean,
+    listHeightPx: Int,
+    plateKeypadExerciseIndex: Int?,
+    plateKeypadSetIndex: Int?,
+    restTimerRoundIndex: Int?,
+    restRemainingSeconds: Long,
+    restTotalSeconds: Long,
+    restTimerDurationSeconds: Int,
+    onOpenPlateKeypad: (Boolean, Int, String) -> Unit,
+    onFieldFocused: () -> Unit,
+    onOpenExercise: (dev.balaji.moonrose.trainfree.model.Exercise) -> Unit,
+    onAddSet: () -> Unit,
+    onRemoveRound: (Int) -> Unit,
+    onUpdateWeight: (Boolean, Int, String) -> Unit,
+    onUpdateReps: (Boolean, Int, String) -> Unit,
+    onUpdateDuration: (Boolean, Int, String) -> Unit,
+    onUpdateDistance: (Boolean, Int, String) -> Unit,
+    onSetTypeChange: (Int, SetType) -> Unit,
+    onToggleCompleted: (Boolean, Int) -> Unit,
+    onSwap: () -> Unit,
+    onSeparate: () -> Unit,
+    onDelete: () -> Unit,
+    onReorderStart: (Float) -> Unit,
+    onReorderDrag: (Float) -> Unit,
+    onReorderEnd: () -> Unit,
+    onReorderCancel: () -> Unit,
+) {
+    val exerciseA = block.exerciseA
+    val exerciseB = block.exerciseB ?: return
+    val exIndexA = block.indexA
+    val exIndexB = block.indexB ?: return
+    val sameType = exerciseA.type == exerciseB.type
+    var headerRootY by remember { mutableFloatStateOf(0f) }
+    var showMenu by remember { mutableStateOf(false) }
+    val shape = OutlinedTextFieldDefaults.shape
+    val cardBg = MaterialTheme.colorScheme.surfaceContainerLow
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .height(IntrinsicSize.Min)
+            .clip(shape)
+            .background(cardBg)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(4.dp)
+                .fillMaxHeight()
+                .background(MaterialTheme.colorScheme.primary),
+        )
+        Column(modifier = Modifier.weight(1f).padding(bottom = 4.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onGloballyPositioned { headerRootY = it.positionInRoot().y }
+                    .pointerInput(blockIdx) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { offset -> onReorderStart(headerRootY + offset.y) },
+                            onDrag = { change, delta ->
+                                change.consume()
+                                onReorderDrag(delta.y)
+                            },
+                            onDragEnd = { onReorderEnd() },
+                            onDragCancel = { onReorderCancel() },
+                        )
+                    }
+                    .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.superset_badge),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Box {
+                        IconButton(onClick = { showMenu = true }) {
+                            Icon(
+                                Icons.Default.MoreVert,
+                                contentDescription = stringResource(Res.string.exercise_options),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.swap_superset)) },
+                                leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null) },
+                                onClick = {
+                                    showMenu = false
+                                    onSwap()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.separate_superset)) },
+                                leadingIcon = { Icon(Icons.Default.Close, contentDescription = null) },
+                                onClick = {
+                                    showMenu = false
+                                    onSeparate()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(Res.string.delete_superset),
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error,
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    onDelete()
+                                },
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenExercise(exerciseA.exercise) }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SupersetLetterBadge(letter = "A", color = SupersetTagAColor)
+                    Text(
+                        text = exerciseA.exercise.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenExercise(exerciseB.exercise) }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SupersetLetterBadge(letter = "B", color = SupersetTagBColor)
+                    Text(
+                        text = exerciseB.exercise.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(Res.string.column_set),
+                    modifier = Modifier.width(36.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    stringResource(Res.string.column_previous),
+                    modifier = Modifier.weight(1.2f),
+                    style = MaterialTheme.typography.labelSmall,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    stringResource(
+                        when (weightUnit) {
+                            WeightUnit.METRIC -> Res.string.column_kg
+                            WeightUnit.IMPERIAL -> Res.string.column_lb
+                        },
+                    ),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelSmall,
+                    textAlign = TextAlign.Center,
+                )
+                if (sameType) {
+                    exerciseA.type.displaySetFields().forEach { field ->
+                        Text(
+                            setFieldColumnLabel(field, weightUnit),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.labelSmall,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
+                if (isLiveSession) {
+                    Spacer(Modifier.width(40.dp))
+                }
+            }
+
+            for (roundIdx in 0 until block.roundCount) {
+                val setA = exerciseA.sets[roundIdx]
+                val setB = exerciseB.sets[roundIdx]
+                val roundNum = block.workingRoundNumber(roundIdx)
+                SwipeToDeleteBox(
+                    onDelete = { onRemoveRound(roundIdx) },
+                    background = cardBg,
+                    contentDescription = stringResource(Res.string.remove_set),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SessionSetRowContent(
+                            set = setA,
+                            fields = exerciseA.type.displaySetFields(),
+                            workingSetNumber = roundNum,
+                            previous = exerciseA.previousSet(roundIdx),
+                            isLiveSession = isLiveSession,
+                            canComplete = exerciseA.isSetReadyToComplete(roundIdx),
+                            canBeDropSet = false,
+                            usesPlateKeypad = exerciseA.usesPlateKeyboard,
+                            plateKeypadActive = plateKeypadExerciseIndex == exIndexA && plateKeypadSetIndex == roundIdx,
+                            listHeightPx = listHeightPx,
+                            onOpenPlateKeypad = { onOpenPlateKeypad(true, roundIdx, setA.actualWeight) },
+                            onFieldFocused = onFieldFocused,
+                            onSetTypeChange = { onSetTypeChange(roundIdx, it) },
+                            onUpdateWeight = { onUpdateWeight(true, roundIdx, it) },
+                            onUpdateReps = { onUpdateReps(true, roundIdx, it) },
+                            onUpdateDuration = { onUpdateDuration(true, roundIdx, it) },
+                            onUpdateDistance = { onUpdateDistance(true, roundIdx, it) },
+                            onToggleCompleted = { onToggleCompleted(true, roundIdx) },
+                            labelOverride = supersetRoundSetLabel(setA.setType, roundNum, "A"),
+                            normalColorOverride = SupersetTagAColor,
+                            rowBaseBackground = cardBg,
+                            weightUnit = weightUnit,
+                            showFieldHints = !sameType,
+                            horizontalPadding = 12.dp,
+                        )
+                        SessionSetRowContent(
+                            set = setB,
+                            fields = exerciseB.type.displaySetFields(),
+                            workingSetNumber = roundNum,
+                            previous = exerciseB.previousSet(roundIdx),
+                            isLiveSession = isLiveSession,
+                            canComplete = exerciseB.isSetReadyToComplete(roundIdx),
+                            canBeDropSet = false,
+                            usesPlateKeypad = exerciseB.usesPlateKeyboard,
+                            plateKeypadActive = plateKeypadExerciseIndex == exIndexB && plateKeypadSetIndex == roundIdx,
+                            listHeightPx = listHeightPx,
+                            onOpenPlateKeypad = { onOpenPlateKeypad(false, roundIdx, setB.actualWeight) },
+                            onFieldFocused = onFieldFocused,
+                            onSetTypeChange = { onSetTypeChange(roundIdx, it) },
+                            onUpdateWeight = { onUpdateWeight(false, roundIdx, it) },
+                            onUpdateReps = { onUpdateReps(false, roundIdx, it) },
+                            onUpdateDuration = { onUpdateDuration(false, roundIdx, it) },
+                            onUpdateDistance = { onUpdateDistance(false, roundIdx, it) },
+                            onToggleCompleted = { onToggleCompleted(false, roundIdx) },
+                            labelOverride = supersetRoundSetLabel(setB.setType, roundNum, "B"),
+                            normalColorOverride = SupersetTagBColor,
+                            rowBaseBackground = cardBg,
+                            weightUnit = weightUnit,
+                            showFieldHints = !sameType,
+                            horizontalPadding = 12.dp,
+                        )
+                    }
+                }
+                if (isLiveSession) {
+                    if (restTimerRoundIndex == roundIdx) {
+                        RestTimerCountdownRow(
+                            remainingSeconds = restRemainingSeconds,
+                            totalSeconds = restTotalSeconds,
+                        )
+                    } else {
+                        RestTimerIndicatorRow(
+                            durationSeconds = restTimerDurationSeconds,
+                            showLabel = true,
+                        )
+                    }
+                }
+            }
+
+            TextButton(
+                onClick = onAddSet,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp),
+            ) {
+                Text(
+                    stringResource(Res.string.add_set_caps),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwipeToDeleteBox(
+    onDelete: () -> Unit,
+    background: Color,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val actionWidth = 72.dp
+    val actionWidthPx = with(LocalDensity.current) { actionWidth.toPx() }
+    val anchors = remember(actionWidthPx) {
+        DraggableAnchors {
+            SessionSwipeAnchor.Closed at 0f
+            SessionSwipeAnchor.Open at -actionWidthPx
+        }
+    }
+    val swipeState = remember {
+        AnchoredDraggableState(initialValue = SessionSwipeAnchor.Closed, anchors = anchors)
+    }
+
+    Box(modifier = modifier.fillMaxWidth().clipToBounds()) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(MaterialTheme.colorScheme.error),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            IconButton(
+                onClick = {
+                    scope.launch { swipeState.animateTo(SessionSwipeAnchor.Closed) }
+                    onDelete()
+                },
+                modifier = Modifier.width(actionWidth).fillMaxHeight(),
+            ) {
+                Icon(
+                    Icons.Default.Delete,
+                    contentDescription = contentDescription,
+                    tint = MaterialTheme.colorScheme.onError,
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset { IntOffset(swipeState.requireOffset().roundToInt(), 0) }
+                .anchoredDraggable(swipeState, Orientation.Horizontal)
+                .background(background),
+        ) {
+            content()
+        }
     }
 }
 
@@ -1077,8 +1661,74 @@ private fun SessionSetRow(
     onUpdateDuration: (String) -> Unit,
     onUpdateDistance: (String) -> Unit,
     onToggleCompleted: () -> Unit,
+    labelOverride: String? = null,
+    normalColorOverride: Color? = null,
+    rowBaseBackground: Color = MaterialTheme.colorScheme.surface,
+    weightUnit: WeightUnit = WeightUnit.METRIC,
+    showFieldHints: Boolean = false,
+    horizontalPadding: Dp = 16.dp,
 ) {
-    val scope = rememberCoroutineScope()
+    SwipeToDeleteBox(
+        onDelete = onDelete,
+        background = rowBaseBackground,
+        contentDescription = stringResource(Res.string.remove_set),
+    ) {
+        SessionSetRowContent(
+            set = set,
+            fields = fields,
+            workingSetNumber = workingSetNumber,
+            previous = previous,
+            isLiveSession = isLiveSession,
+            canComplete = canComplete,
+            canBeDropSet = canBeDropSet,
+            usesPlateKeypad = usesPlateKeypad,
+            plateKeypadActive = plateKeypadActive,
+            listHeightPx = listHeightPx,
+            onOpenPlateKeypad = onOpenPlateKeypad,
+            onFieldFocused = onFieldFocused,
+            onSetTypeChange = onSetTypeChange,
+            onUpdateWeight = onUpdateWeight,
+            onUpdateReps = onUpdateReps,
+            onUpdateDuration = onUpdateDuration,
+            onUpdateDistance = onUpdateDistance,
+            onToggleCompleted = onToggleCompleted,
+            labelOverride = labelOverride,
+            normalColorOverride = normalColorOverride,
+            rowBaseBackground = rowBaseBackground,
+            weightUnit = weightUnit,
+            showFieldHints = showFieldHints,
+            horizontalPadding = horizontalPadding,
+        )
+    }
+}
+
+@Composable
+private fun SessionSetRowContent(
+    set: DraftSessionSet,
+    fields: List<SetField>,
+    workingSetNumber: Int,
+    previous: String?,
+    isLiveSession: Boolean,
+    canComplete: Boolean,
+    canBeDropSet: Boolean,
+    usesPlateKeypad: Boolean,
+    plateKeypadActive: Boolean,
+    listHeightPx: Int,
+    onOpenPlateKeypad: () -> Unit,
+    onFieldFocused: () -> Unit,
+    onSetTypeChange: (SetType) -> Unit,
+    onUpdateWeight: (String) -> Unit,
+    onUpdateReps: (String) -> Unit,
+    onUpdateDuration: (String) -> Unit,
+    onUpdateDistance: (String) -> Unit,
+    onToggleCompleted: () -> Unit,
+    labelOverride: String? = null,
+    normalColorOverride: Color? = null,
+    rowBaseBackground: Color = MaterialTheme.colorScheme.surface,
+    weightUnit: WeightUnit = WeightUnit.METRIC,
+    showFieldHints: Boolean = false,
+    horizontalPadding: Dp = 16.dp,
+) {
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     var focusedFields by remember { mutableStateOf(emptySet<String>()) }
     var focusTrigger by remember { mutableIntStateOf(0) }
@@ -1109,17 +1759,6 @@ private fun SessionSetRow(
             bringRowIntoView()
         }
     }
-    val actionWidth = 72.dp
-    val actionWidthPx = with(LocalDensity.current) { actionWidth.toPx() }
-    val anchors = remember(actionWidthPx) {
-        DraggableAnchors {
-            SessionSwipeAnchor.Closed at 0f
-            SessionSwipeAnchor.Open at -actionWidthPx
-        }
-    }
-    val swipeState = remember {
-        AnchoredDraggableState(initialValue = SessionSwipeAnchor.Closed, anchors = anchors)
-    }
 
     val haptics = LocalHapticFeedback.current
     val rowTint by animateColorAsState(
@@ -1142,150 +1781,127 @@ private fun SessionSetRow(
         completedSeen = set.completed
     }
 
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .bringIntoViewRequester(bringIntoViewRequester)
-            .onSizeChanged { rowHeightPx = it.height },
-    ) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(MaterialTheme.colorScheme.error),
-            contentAlignment = Alignment.CenterEnd,
-        ) {
-            IconButton(
-                onClick = {
-                    scope.launch { swipeState.animateTo(SessionSwipeAnchor.Closed) }
-                    onDelete()
-                },
-                modifier = Modifier.width(actionWidth).fillMaxHeight(),
-            ) {
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = stringResource(Res.string.remove_set),
-                    tint = MaterialTheme.colorScheme.onError,
-                )
+            .onSizeChanged { rowHeightPx = it.height }
+            .graphicsLayer {
+                scaleX = popScale.value
+                scaleY = popScale.value
             }
+            .background(rowBaseBackground)
+            .background(rowTint)
+            .padding(horizontal = horizontalPadding, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SetTypeCell(
+            setType = set.setType,
+            workingSetNumber = workingSetNumber,
+            onSetTypeChange = onSetTypeChange,
+            cellWidth = 36.dp,
+            allowDropSet = canBeDropSet,
+            labelOverride = labelOverride,
+            normalColorOverride = normalColorOverride,
+        )
+        Text(
+            previous ?: "—",
+            modifier = Modifier.weight(1.2f).padding(horizontal = 4.dp),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (usesPlateKeypad) {
+            // Not a text field: the plate keypad drives the value, so
+            // there is no system IME to fight with.
+            PlateWeightCell(
+                value = set.actualWeight,
+                target = set.targetWeight,
+                active = plateKeypadActive,
+                onClick = {
+                    focusTrigger++
+                    onOpenPlateKeypad()
+                },
+                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+            )
+        } else {
+            CompactActualInput(
+                value = set.actualWeight,
+                target = set.targetWeight,
+                onValueChange = onUpdateWeight,
+                keyboardType = KeyboardType.Decimal,
+                onFocused = {
+                    focusTrigger++
+                    onFieldFocused()
+                },
+                onFocusStateChanged = { focused ->
+                    focusedFields = if (focused) focusedFields + "weight" else focusedFields - "weight"
+                },
+                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+            )
         }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .offset { IntOffset(swipeState.requireOffset().roundToInt(), 0) }
-                .anchoredDraggable(swipeState, Orientation.Horizontal)
-                .graphicsLayer {
-                    scaleX = popScale.value
-                    scaleY = popScale.value
-                }
-                .background(MaterialTheme.colorScheme.surface)
-                .background(rowTint)
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SetTypeCell(
-                setType = set.setType,
-                workingSetNumber = workingSetNumber,
-                onSetTypeChange = onSetTypeChange,
-                cellWidth = 36.dp,
-                allowDropSet = canBeDropSet,
-            )
-            Text(
-                previous ?: "—",
-                modifier = Modifier.weight(1.2f).padding(horizontal = 4.dp),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (usesPlateKeypad) {
-                // Not a text field: the plate keypad drives the value, so
-                // there is no system IME to fight with.
-                PlateWeightCell(
-                    value = set.actualWeight,
-                    target = set.targetWeight,
-                    active = plateKeypadActive,
-                    onClick = {
+        fields.forEach { field ->
+            val fieldKey = field.name
+            val hint = if (showFieldHints) setFieldHintPlaceholder(field, weightUnit) else ""
+            when (field) {
+                SetField.REPS -> CompactActualInput(
+                    value = set.actualReps,
+                    target = set.targetReps,
+                    emptyPlaceholder = hint.ifEmpty { "0" },
+                    onValueChange = onUpdateReps,
+                    keyboardType = KeyboardType.Number,
+                    onFocused = {
                         focusTrigger++
-                        onOpenPlateKeypad()
+                        onFieldFocused()
+                    },
+                    onFocusStateChanged = { focused ->
+                        focusedFields = if (focused) focusedFields + fieldKey else focusedFields - fieldKey
                     },
                     modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
                 )
-            } else {
-                CompactActualInput(
-                    value = set.actualWeight,
-                    target = set.targetWeight,
-                    onValueChange = onUpdateWeight,
+                SetField.DURATION -> CompactActualInput(
+                    value = set.actualDuration,
+                    target = set.targetDuration,
+                    emptyPlaceholder = hint.ifEmpty { stringResource(Res.string.duration_placeholder) },
+                    onValueChange = onUpdateDuration,
+                    keyboardType = KeyboardType.Number,
+                    onFocused = {
+                        focusTrigger++
+                        onFieldFocused()
+                    },
+                    onFocusStateChanged = { focused ->
+                        focusedFields = if (focused) focusedFields + fieldKey else focusedFields - fieldKey
+                    },
+                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                )
+                SetField.DISTANCE -> CompactActualInput(
+                    value = set.actualDistance,
+                    target = set.targetDistance,
+                    emptyPlaceholder = hint.ifEmpty { "0" },
+                    onValueChange = onUpdateDistance,
                     keyboardType = KeyboardType.Decimal,
                     onFocused = {
                         focusTrigger++
                         onFieldFocused()
                     },
                     onFocusStateChanged = { focused ->
-                        focusedFields = if (focused) focusedFields + "weight" else focusedFields - "weight"
+                        focusedFields = if (focused) focusedFields + fieldKey else focusedFields - fieldKey
                     },
                     modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
                 )
             }
-            fields.forEach { field ->
-                val fieldKey = field.name
-                when (field) {
-                    SetField.REPS -> CompactActualInput(
-                        value = set.actualReps,
-                        target = set.targetReps,
-                        onValueChange = onUpdateReps,
-                        keyboardType = KeyboardType.Number,
-                        onFocused = {
-                            focusTrigger++
-                            onFieldFocused()
-                        },
-                        onFocusStateChanged = { focused ->
-                            focusedFields = if (focused) focusedFields + fieldKey else focusedFields - fieldKey
-                        },
-                        modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-                    )
-                    SetField.DURATION -> CompactActualInput(
-                        value = set.actualDuration,
-                        target = set.targetDuration,
-                        emptyPlaceholder = stringResource(Res.string.duration_placeholder),
-                        onValueChange = onUpdateDuration,
-                        keyboardType = KeyboardType.Number,
-                        onFocused = {
-                            focusTrigger++
-                            onFieldFocused()
-                        },
-                        onFocusStateChanged = { focused ->
-                            focusedFields = if (focused) focusedFields + fieldKey else focusedFields - fieldKey
-                        },
-                        modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-                    )
-                    SetField.DISTANCE -> CompactActualInput(
-                        value = set.actualDistance,
-                        target = set.targetDistance,
-                        onValueChange = onUpdateDistance,
-                        keyboardType = KeyboardType.Decimal,
-                        onFocused = {
-                            focusTrigger++
-                            onFieldFocused()
-                        },
-                        onFocusStateChanged = { focused ->
-                            focusedFields = if (focused) focusedFields + fieldKey else focusedFields - fieldKey
-                        },
-                        modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-                    )
-                }
-            }
-            if (isLiveSession) {
-                Checkbox(
-                    checked = set.completed,
-                    onCheckedChange = { onToggleCompleted() },
-                    // A set needs every field its exercise type requires before
-                    // it can be completed; completed stays enabled so stale rows
-                    // can still be unchecked.
-                    enabled = set.completed || canComplete,
-                    colors = CheckboxDefaults.colors(checkedColor = CompletedGreen),
-                    modifier = Modifier.size(40.dp),
-                )
-            }
+        }
+        if (isLiveSession) {
+            Checkbox(
+                checked = set.completed,
+                onCheckedChange = { onToggleCompleted() },
+                // A set needs every field its exercise type requires before
+                // it can be completed; completed stays enabled so stale rows
+                // can still be unchecked.
+                enabled = set.completed || canComplete,
+                colors = CheckboxDefaults.colors(checkedColor = CompletedGreen),
+                modifier = Modifier.size(40.dp),
+            )
         }
     }
 }

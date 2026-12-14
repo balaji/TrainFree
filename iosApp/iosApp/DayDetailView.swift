@@ -55,8 +55,12 @@ struct DayDetailView: View {
                     } else {
                         ForEach(uiState.sessions, id: \.id) { session in
                             Section {
-                                ForEach(Array(session.exercises.enumerated()), id: \.offset) { _, exercise in
-                                    ExerciseSummaryRow(exercise: exercise, weightUnit: uiState.weightUnit)
+                                ForEach(Array(session.blocks.enumerated()), id: \.offset) { _, block in
+                                    if block.isSuperset {
+                                        SupersetSummaryRow(block: block, weightUnit: uiState.weightUnit)
+                                    } else {
+                                        ExerciseSummaryRow(exercise: block.exerciseA, weightUnit: uiState.weightUnit)
+                                    }
                                 }
                             } header: {
                                 HStack {
@@ -150,6 +154,45 @@ struct DayDetailView: View {
     }
 }
 
+struct SupersetSummaryRow: View {
+    let block: DaySessionBlock
+    let weightUnit: WeightUnit
+
+    var body: some View {
+        if let exerciseB = block.exerciseB {
+            let roundCount = min(block.exerciseA.sets.count, exerciseB.sets.count)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.supersetTitle(block.exerciseA.name, exerciseB.name))
+                    .font(.body)
+                ForEach(0..<roundCount, id: \.self) { idx in
+                    let setA = block.exerciseA.sets[idx]
+                    let setB = exerciseB.sets[idx]
+                    let roundNum = block.exerciseA.sets.prefix(idx + 1).filter { $0.setType == .normal }.count
+                    HStack {
+                        Text(SetFieldColumns.supersetRoundLabel(setType: setA.setType, workingRoundNumber: roundNum, tag: "A"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text(daySetSummary(for: setA, weightUnit: weightUnit))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        Text(SetFieldColumns.supersetRoundLabel(setType: setB.setType, workingRoundNumber: roundNum, tag: "B"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text(daySetSummary(for: setB, weightUnit: weightUnit))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .padding(.vertical, 2)
+        }
+    }
+}
+
 struct ExerciseSummaryRow: View {
     let exercise: DaySessionExercise
     let weightUnit: WeightUnit
@@ -164,7 +207,7 @@ struct ExerciseSummaryRow: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Text(summary(for: set))
+                    Text(daySetSummary(for: set, weightUnit: weightUnit))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -180,25 +223,25 @@ struct ExerciseSummaryRow: View {
         let workingNumber = exercise.sets.prefix(index + 1).filter { $0.setType == .normal }.count
         return L10n.setNumber(workingNumber)
     }
+}
 
-    private func summary(for set: DaySessionSet) -> String {
-        let weight = set.actualWeight.isEmpty ? set.targetWeight : set.actualWeight
-        let reps = set.actualReps.isEmpty ? set.targetReps : set.actualReps
-        let duration = set.actualDuration.isEmpty ? set.targetDuration : set.actualDuration
-        let distance = set.actualDistance.isEmpty ? set.targetDistance : set.actualDistance
-        var parts: [String] = []
-        if !weight.isEmpty {
-            parts.append(weightUnit == .imperial ? L10n.weightLbValue(weight) : L10n.weightKgValue(weight))
-        }
-        if !reps.isEmpty {
-            parts.append(L10n.repsValue(reps))
-        }
-        if !duration.isEmpty {
-            parts.append(L10n.durationValue(duration))
-        }
-        if !distance.isEmpty {
-            parts.append(weightUnit == .imperial ? L10n.distanceMiValue(distance) : L10n.distanceKmValue(distance))
-        }
-        return parts.isEmpty ? "—" : parts.joined(separator: " · ")
+private func daySetSummary(for set: DaySessionSet, weightUnit: WeightUnit) -> String {
+    let weight = set.actualWeight.isEmpty ? set.targetWeight : set.actualWeight
+    let reps = set.actualReps.isEmpty ? set.targetReps : set.actualReps
+    let duration = set.actualDuration.isEmpty ? set.targetDuration : set.actualDuration
+    let distance = set.actualDistance.isEmpty ? set.targetDistance : set.actualDistance
+    var parts: [String] = []
+    if !weight.isEmpty {
+        parts.append(weightUnit == .imperial ? L10n.weightLbValue(weight) : L10n.weightKgValue(weight))
     }
+    if !reps.isEmpty {
+        parts.append(L10n.repsValue(reps))
+    }
+    if !duration.isEmpty {
+        parts.append(L10n.durationValue(duration))
+    }
+    if !distance.isEmpty {
+        parts.append(weightUnit == .imperial ? L10n.distanceMiValue(distance) : L10n.distanceKmValue(distance))
+    }
+    return parts.isEmpty ? "—" : parts.joined(separator: " · ")
 }
